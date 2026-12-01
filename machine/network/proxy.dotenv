@@ -1,0 +1,7 @@
+HTTP_PROXY=http://127.0.0.1:7890
+HTTPS_PROXY=$HTTP_PROXY
+NO_PROXY=localhost,127.0.0.1,::1
+http_proxy=$HTTP_PROXY
+https_proxy=$HTTPS_PROXY
+no_proxy=$NO_PROXY
+NODE_USE_ENV_PROXY=1

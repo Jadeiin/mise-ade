@@ -1,0 +1,105 @@
+min_version = "2026.11.16"
+
+[settings]
+auto_install = false
+env_shell_expand = false
+
+[bootstrap.remote]
+install_mise = "~/.local/share/mise-ade/bin/mise"
+exclude = [".DS_Store", ".env*", "*.env", "*.env.*", "*.local.toml", "*.local.lock", ".agents", ".codex", ".aws", "README.md", "LICENSE", "docs", "examples"]
+
+[bootstrap.remote.hosts.dev]
+host = "devbox"
+mise_env = ["ade-paseo", "agent-codex", "agent-opencode", "agent-antigravity"]
+
+[vars]
+scope = '''
+unset MISE_GLOBAL_CONFIG_FILE MISE_SYSTEM_CONFIG_FILE MISE_GLOBAL_CONFIG_ROOT
+unset MISE_IGNORED_CONFIG_PATHS MISE_NO_CONFIG MISE_NO_ENV \
+    MISE_OVERRIDE_CONFIG_FILENAMES MISE_DEFAULT_CONFIG_FILENAME \
+    MISE_INSTALLS_DIR MISE_DOWNLOADS_DIR MISE_PLUGINS_DIR MISE_SHIMS_DIR
+export MISE_CONFIG_DIR="$HOME/.local/share/mise-ade/config"
+export MISE_SYSTEM_CONFIG_DIR="$MISE_CONFIG_DIR/system"
+export MISE_DATA_DIR="$HOME/.local/share/mise-ade/data"
+export MISE_STATE_DIR="$HOME/.local/state/mise-ade/mise"
+export MISE_CACHE_DIR="$HOME/.cache/mise-ade"
+export MISE_CEILING_PATHS="$(dirname "$PWD")" MISE_TRUSTED_CONFIG_PATHS="$PWD"
+'''
+remote_mise = '''
+cd "$HOME/.local/share/mise-ade/machine" || exit
+unset MISE_ENV MISE_PROFILE MISE_ENVIRONMENT __MISE_DIFF
+{{ vars.scope }}
+if [ "${1:-}" = exec ] && [ "${2:-}" = -- ]; then
+    shift 2
+    set -- exec -- env -u MISE_ENV -u __MISE_DIFF "$@"
+fi
+exec ../bin/mise "$@"
+'''
+
+[tasks.deploy]
+description = "Install or update a host's ADE modules"
+raw = true
+usage = '''
+arg "<host>" help="Host name in the inventory"
+flag "--upgrade" help="Update installed tools"
+flag "--open <ade>" help="Start an ADE with an SSH tunnel" {
+    choices "paseo" "t3" "orca"
+}
+'''
+run = '''
+set -eu
+mise bootstrap remote --only task --yes -- "$usage_host"
+set --
+if [ "${usage_upgrade:-false}" = true ]; then set -- --upgrade; fi
+mise bootstrap remote exec "$usage_host" -- sh -c '{{ vars.remote_mise }}' sh setup "$@" </dev/null
+if [ -n "${usage_open:-}" ]; then exec mise run open "$usage_host" "$usage_open"; fi
+'''
+
+[tasks.open]
+description = "Open an ADE over SSH"
+raw = true
+usage = '''
+arg "<host>"
+arg "<ade>" { choices "paseo" "t3" "orca" }
+flag "--tunnel-only" help="Connect to an already running ADE"
+'''
+run = '''
+set -eu
+case "$usage_ade" in
+    paseo) port=6767; set -- --initialize-password ;;
+    t3) port=3773; set -- ;;
+    orca) port=6768; set -- ;;
+esac
+forward="LocalForward=127.0.0.1:$port 127.0.0.1:$port"
+if [ "${usage_tunnel_only:-false}" = true ]; then
+    exec mise bootstrap remote exec --ssh-option "$forward" --ssh-option ExitOnForwardFailure=yes \
+        --ssh-option SessionType=none "$usage_host" -- true </dev/null
+fi
+exec mise bootstrap remote exec -t --ssh-option "$forward" --ssh-option ExitOnForwardFailure=yes \
+    "$usage_host" -- sh -c '{{ vars.remote_mise }}' sh "${usage_ade}:serve" "$@"
+'''
+
+[tasks.remote]
+description = "Run mise commands inside the remote ADE"
+raw = true
+raw_args = true
+run = '''
+sh -euc '
+    scope=$1
+    host=$2
+    shift 2
+    exec mise bootstrap remote exec -t "$host" -- sh -c "$scope" sh "$@"
+' sh '{{ vars.remote_mise }}'
+'''
+
+# Limit bootstrap to the ADE files and their own config scope.
+[tasks.bootstrap]
+run = '''
+set -eu
+{{ vars.scope }}
+exec "$HOME/.local/share/mise-ade/bin/mise" dot apply --yes
+'''
+
+[dotfiles]
+"~/.local/share/mise-ade/machine" = { source = "machine", mode = "copy", exclude = [".miserc.local.toml"] }
+"~/.local/share/mise-ade/machine/.miserc.local.toml" = { source = "selection.tera", mode = "template", permissions = "0600" }

@@ -1,0 +1,5 @@
+[tools]
+"aqua:cli/cli" = "latest"
+"aqua:BurntSushi/ripgrep" = "latest"
+"aqua:sharkdp/fd" = "latest"
+"aqua:jqlang/jq" = "latest"

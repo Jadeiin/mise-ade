@@ -1,0 +1,48 @@
+min_version = "2026.11.16"
+
+[settings]
+activate_aggressive = true
+auto_install = false
+lockfile = false
+npm.package_manager = "aube"
+system_packages.sudo = false
+
+[tasks.setup]
+description = "Install or upgrade the selected tools"
+usage = 'flag "--upgrade" help="Upgrade installed tools"'
+env._.file = { path = "{% if 'net-proxy' in mise_env %}{{ config_root }}/network/proxy.dotenv{% elif 'net-mirror' in mise_env %}{{ config_root }}/network/mirror.dotenv{% elif 'net-direct' in mise_env %}/dev/null{% else %}{{ env.HOME }}/.config/mise-ade/install.env{% endif %}", optional = true }
+env.MISE_CONFIG_DIR = "{{ get_env(name='MISE_CONFIG_DIR') }}"
+env.MISE_SYSTEM_CONFIG_DIR = "{{ get_env(name='MISE_SYSTEM_CONFIG_DIR') }}"
+env.MISE_DATA_DIR = "{{ get_env(name='MISE_DATA_DIR') }}"
+env.MISE_STATE_DIR = "{{ get_env(name='MISE_STATE_DIR') }}"
+env.MISE_CACHE_DIR = "{{ get_env(name='MISE_CACHE_DIR') }}"
+env.MISE_CEILING_PATHS = "{{ get_env(name='MISE_CEILING_PATHS') }}"
+env.MISE_TRUSTED_CONFIG_PATHS = "{{ get_env(name='MISE_TRUSTED_CONFIG_PATHS') }}"
+run = '''
+set -eu
+unset MISE_ENV __MISE_DIFF
+../bin/mise install
+if [ "${usage_upgrade:-false}" = true ]; then ../bin/mise upgrade; fi
+{% if 'ade-paseo' in mise_env %}
+unit=dev.mise.ade-paseo.service
+if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
+    invocation=$(systemctl --user show "$unit" -p InvocationID --value)
+    ../bin/mise bootstrap linux systemd-units apply --yes
+    if [ "${usage_upgrade:-false}" = true ] &&
+       [ "$invocation" = "$(systemctl --user show "$unit" -p InvocationID --value)" ]; then
+        systemctl --user restart "$unit"
+    fi
+fi
+{% endif %}
+'''
+
+# Keep project tasks on their own mise settings while retaining the tool PATH.
+[env]
+_.path = "{{ env.HOME }}/.local/share/mise-ade/bin"
+MISE_CONFIG_DIR = false
+MISE_SYSTEM_CONFIG_DIR = false
+MISE_CEILING_PATHS = false
+MISE_TRUSTED_CONFIG_PATHS = false
+MISE_DATA_DIR = false
+MISE_STATE_DIR = false
+MISE_CACHE_DIR = false

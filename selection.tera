@@ -1,0 +1,4 @@
+{% if env.MISE_ENV is not defined or mise_env is not defined or not mise_env -%}
+{{ throw(message="Select modules with mise_env in the host inventory.") }}
+{% endif -%}
+env = {{ mise_env | json_encode }}

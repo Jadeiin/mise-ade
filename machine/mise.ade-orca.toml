@@ -1,0 +1,19 @@
+[tools."github:stablyai/orca"]
+version = "latest"
+os = ["linux"]
+asset_pattern = "orca-server-linux-{{ arch() }}.tar.gz"
+strip_components = 1
+bin_path = "bin"
+
+[tasks."orca:serve"]
+description = "Serve Orca on 127.0.0.1:6768"
+raw = true
+dir = "{{ env.HOME }}"
+run = '''
+set -eu
+unset MISE_ENV __MISE_DIFF
+umask 077
+export ORCA_USER_DATA_PATH="$HOME/.local/state/mise-ade/orca"
+mkdir -p "$ORCA_USER_DATA_PATH"
+exec orca-ide serve --bind 127.0.0.1 --port 6768 --pairing-address 127.0.0.1
+'''

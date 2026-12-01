@@ -1,0 +1,11 @@
+{
+  "scripts": [
+    {
+      "name": "Setup worktree",
+      "command": "mise run setup",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}

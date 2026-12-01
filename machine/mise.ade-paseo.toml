@@ -1,0 +1,57 @@
+[tools]
+node = "latest"
+"npm:@getpaseo/cli" = { version = "latest", allow_builds = ["node-pty"] }
+
+[tasks."paseo:password"]
+description = "Set the daemon password"
+raw = true
+run = '''
+set -eu
+unset PASEO_HOST PASEO_PASSWORD
+paseo_home="$HOME/.local/state/mise-ade/paseo"
+umask 077
+mkdir -p "$paseo_home"
+exec paseo daemon set-password --home "$paseo_home"
+'''
+
+[tasks."paseo:serve"]
+description = "Serve Paseo on 127.0.0.1:6767"
+usage = 'flag "--initialize-password" help="Set a password if the daemon has none"'
+raw = true
+env._.file = { path = "{{ env.HOME }}/.config/mise-ade/runtime.env", optional = true }
+run = '''
+set -eu
+node="{{ tools.node.path }}/bin/node"
+unset PASEO_PASSWORD PASEO_HOST PORT MISE_ENV __MISE_DIFF
+export PASEO_HOME="$HOME/.local/state/mise-ade/paseo"
+export PASEO_LISTEN=127.0.0.1:6767 PASEO_RELAY_ENABLED=false PASEO_WEB_UI_ENABLED=true
+
+auth=$(paseo daemon config get daemon.auth.password --home "$PASEO_HOME" --json)
+password_set=$(printf '%s' "$auth" | "$node" -e '
+    const { set } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (typeof set !== "boolean") throw new Error("Invalid Paseo password status");
+    process.stdout.write(String(set));
+')
+if [ "$password_set" = false ]; then
+    if [ "${usage_initialize_password:-false}" != true ]; then
+        echo "Set a password first with the paseo:password task." >&2
+        exit 1
+    fi
+    umask 077
+    mkdir -p "$PASEO_HOME"
+    paseo daemon set-password --home "$PASEO_HOME"
+fi
+if [ "${usage_initialize_password:-false}" = true ]; then
+    echo "Open http://localhost:6767/ after Paseo starts."
+fi
+cd "$HOME"
+exec paseo daemon run --home "$PASEO_HOME"
+'''
+
+[bootstrap.linux.systemd.units.ade-paseo]
+description = "Paseo daemon for mise-ade"
+exec_start = "%h/.local/share/mise-ade/bin/mise run paseo:serve"
+working_directory = "%h/.local/share/mise-ade/machine"
+environment = { MISE_CONFIG_DIR = "%h/.local/share/mise-ade/config", MISE_SYSTEM_CONFIG_DIR = "%h/.local/share/mise-ade/config/system", MISE_DATA_DIR = "%h/.local/share/mise-ade/data", MISE_STATE_DIR = "%h/.local/state/mise-ade/mise", MISE_CACHE_DIR = "%h/.cache/mise-ade", MISE_CEILING_PATHS = "%h/.local/share/mise-ade", MISE_TRUSTED_CONFIG_PATHS = "%h/.local/share/mise-ade/machine" }
+wanted_by = ["default.target"]
+start = true
