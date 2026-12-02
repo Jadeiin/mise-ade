@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+root="$HOME/.local/share/mise-ade"
+config="$root/config"
+stage=false
+if [ "${1:-}" = --stage ]; then
+    stage=true
+    shift
+else
+    cd "$root/machine"
+fi
+
+mode=${MISE_ADE_MODE:-}
+mise="$root/bin/mise"
+case "${1:-}" in
+    install|upgrade|lock)
+        mode=install
+        # Downloader settings must already be in the child mise's environment.
+        set -- "$mise" exec -- "$mise" "$@"
+        ;;
+    *) set -- "$mise" "$@" ;;
+esac
+if [ "$stage" = true ]; then
+    set -- MISE_ENV="${MISE_ENV:-}" "$@"
+fi
+
+# Start from a clean environment so host mise settings and shell activation cannot
+# redirect provisioning. Preserve the SSH session's user bus and network defaults.
+exec /usr/bin/env -i \
+    HOME="$HOME" USER="${USER:-$(id -un)}" PATH=/usr/local/bin:/usr/bin:/bin \
+    TERM="${TERM:-dumb}" LANG="${LANG:-C.UTF-8}" \
+    XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}" \
+    XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+    DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}" \
+    HTTP_PROXY="${HTTP_PROXY:-${http_proxy:-}}" HTTPS_PROXY="${HTTPS_PROXY:-${https_proxy:-}}" \
+    ALL_PROXY="${ALL_PROXY:-${all_proxy:-}}" NO_PROXY="${NO_PROXY:-${no_proxy:-}}" \
+    http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_proxy:-${HTTPS_PROXY:-}}" \
+    all_proxy="${all_proxy:-${ALL_PROXY:-}}" no_proxy="${no_proxy:-${NO_PROXY:-}}" \
+    MISE_CONFIG_DIR="$config" MISE_SYSTEM_CONFIG_DIR="$config/system" \
+    MISE_DATA_DIR="$root/data" MISE_STATE_DIR="$HOME/.local/state/mise-ade/mise" \
+    MISE_CACHE_DIR="$HOME/.cache/mise-ade" MISE_CEILING_PATHS="$(dirname "$PWD")" \
+    MISE_TRUSTED_CONFIG_PATHS="$PWD" MISE_ADE_MODE="$mode" "$@"

@@ -1,32 +1,57 @@
 # mise-ade
 
-用现有 SSH alias 在 Linux 主机安装你选的 ADE 和代码 Agent。支持 **Paseo、T3 Code 和 Orca Server**，以普通用户运行，客户端经 SSH 转发连接。
+Deploy rootless **Paseo**, **T3 Code** and **Orca Server** services to Linux over SSH. Select ADEs and agent tools with mise environments and connect via a loopback SSH tunnel.
 
-## 部署和连接
+## Deploy
 
-在根目录的 [mise.toml](mise.toml) 填写现有 SSH alias 和 `mise_env`。在本地用 mise 2026.11.16 或更新版本运行，`dev` 是清单名。
+Use mise **2026.12.0 or later** on the control machine. If you specify `mise_bin` in the inventory, use a binary that meets the same minimum.
+
+The target needs OpenSSH, Bash, `tar`, `curl`, `ss` from iproute2, and a working systemd user manager. Enable lingering for the target account if the service should survive logout or start at boot. Supported upstream Linux builds and runtime requirements are listed in the [ADE guide](docs/ades.md).
 
 ```sh
-mise deploy dev
-mise deploy dev --upgrade
+cp examples/inventory/mise.local.toml mise.local.toml
+# Edit devbox to match a Host in your SSH configuration.
+mise trust
 ```
 
-一次完成安装和启动时加 `--open paseo`、`--open t3` 或 `--open orca`。已安装后可直接打开对应模块：
+Set `mise_env` on an inventory host or as an inventory default. Use `mise_env = []` to select no modules. Remove existing services separately with `mise run remove`.
 
-| ADE 模块 | 打开命令 | 回环端口 |
+The example selects Paseo. Start by setting its daemon password, then deploy and open the tunnel.
+
+```sh
+mise deploy dev --tools-only
+mise remote dev paseo:password
+mise deploy dev
+mise open dev paseo
+```
+
+For T3 or Orca, select `ade-t3` or `ade-orca` and start with `mise deploy dev`. You can select several ADEs on the same host.
+
+| Module | Tunnel | Default listening port |
 | --- | --- | --- |
-| `ade-paseo` | `mise open dev paseo`，首次在终端设密 | `6767` |
-| `ade-t3` | `mise open dev t3`，使用终端输出的配对链接 | `3773` |
-| `ade-orca` | `mise open dev orca`，使用终端输出的配对链接 | `6768` |
+| `ade-paseo` | `mise open dev paseo` | 6767 |
+| `ade-t3` | `mise open dev t3` | 3773 |
+| `ade-orca` | `mise open dev orca` | 6768 |
 
-默认清单使用 Paseo。任选或叠加其他 ADE 模块。Agent 模块为 `agent-codex`、`agent-opencode` 和 `agent-antigravity`，`tool-cli` 提供 `gh`、`rg`、`fd` 和 `jq`。工具跟随上游 `latest`。
+On shared servers, configure an available remote loopback port for each ADE. `open`, `serve`, and `pair` use that port on the client by default. Use `--local-port` to override the client port and pass the same value when pairing T3 or Orca. [Configuring ports](docs/ades.md#configure-listening-ports)
 
-安装需要目标机的 POSIX shell、`tar`、`mktemp`、`cksum` 和 `uname`。三个 ADE 的 Linux 二进制面向 x86_64 和 aarch64。Paseo 的 Node.js 还需 glibc ≥ 2.28、`GLIBCXX_3.4.25` 和 libatomic。其他模块的制品与后台服务条件见运行说明。 [Node.js 二进制要求](https://github.com/nodejs/node/blob/v26.x/BUILDING.md#official-binary-platforms-and-toolchains)
+Keep the tunnel open while connected. Run `mise pair dev t3` or `mise pair dev orca` from a second terminal to pair the client.
 
-按目标网络在 `mise_env` 加入 `net-proxy` 或 `net-mirror`。前者使用目标机的 `127.0.0.1:7890`，后者使用 npmmirror 和清华 Node.js 镜像。部署和更新使用同一份清单。
+## Manage services
 
-- [运行 ADE 和登录 Agent](docs/ades.md)
-- [下载网络与私有镜像](examples/network/README.md)
-- [工作树任务](examples/worktrees/README.md)
+```sh
+mise status dev
+mise update dev
+mise restart dev paseo
+mise run remove dev paseo
+```
+
+Restart when the ADE is idle. Remove its module from the inventory to keep it removed during subsequent deploys. Removal preserves the ADE's credentials, sessions and projects. For a machine without a systemd user manager, use `mise deploy dev --tools-only` followed by `mise serve dev <ade>`.
+
+Optional modules include `agent-codex`, `agent-opencode`, `agent-antigravity` and `tool-cli` (gh, rg, fd and jq). Installation uses a private mise and tool store on the target. Project commands use the host's normal mise, Node and other tooling when present.
+
+- [ADE setup, upgrades and rollback](docs/ades.md)
+- [Combine mirrors, proxies and host-local overrides](examples/network/README.md)
+- [Worktree hooks for mise and uv](examples/worktrees/README.md)
 
 [MIT](LICENSE)

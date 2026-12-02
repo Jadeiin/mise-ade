@@ -1,48 +1,161 @@
-min_version = "2026.11.16"
+min_version = "2026.12.0"
 
 [settings]
-activate_aggressive = true
 auto_install = false
+env_shell_expand = false
 lockfile = false
 npm.package_manager = "aube"
 system_packages.sudo = false
 
-[tasks.setup]
-description = "Install or upgrade the selected tools"
-usage = 'flag "--upgrade" help="Upgrade installed tools"'
-env._.file = { path = "{% if 'net-proxy' in mise_env %}{{ config_root }}/network/proxy.dotenv{% elif 'net-mirror' in mise_env %}{{ config_root }}/network/mirror.dotenv{% elif 'net-direct' in mise_env %}/dev/null{% else %}{{ env.HOME }}/.config/mise-ade/install.env{% endif %}", optional = true }
-env.MISE_CONFIG_DIR = "{{ get_env(name='MISE_CONFIG_DIR') }}"
-env.MISE_SYSTEM_CONFIG_DIR = "{{ get_env(name='MISE_SYSTEM_CONFIG_DIR') }}"
-env.MISE_DATA_DIR = "{{ get_env(name='MISE_DATA_DIR') }}"
-env.MISE_STATE_DIR = "{{ get_env(name='MISE_STATE_DIR') }}"
-env.MISE_CACHE_DIR = "{{ get_env(name='MISE_CACHE_DIR') }}"
-env.MISE_CEILING_PATHS = "{{ get_env(name='MISE_CEILING_PATHS') }}"
-env.MISE_TRUSTED_CONFIG_PATHS = "{{ get_env(name='MISE_TRUSTED_CONFIG_PATHS') }}"
+[vars]
+paseo_port = 6767
+t3_port = 3773
+orca_port = 6768
+
+[[env]]
+_.file = { path = "{% if mise_env and env.MISE_ADE_MODE == 'install' and 'net-mirror' in mise_env %}{{ config_root }}/network/mirror.dotenv{% else %}/dev/null{% endif %}" }
+
+[[env]]
+_.file = { path = "{% if mise_env and env.MISE_ADE_MODE == 'install' and 'net-proxy' in mise_env %}{{ config_root }}/network/proxy.dotenv{% else %}/dev/null{% endif %}" }
+
+[[env]]
+_.file = { path = "{% if env.MISE_ADE_MODE == 'install' %}{{ env.HOME }}/.config/mise-ade/install.env{% elif env.MISE_ADE_MODE == 'runtime' %}{{ env.HOME }}/.config/mise-ade/runtime.env{% else %}/dev/null{% endif %}", optional = true }
+
+[tasks.deploy]
 run = '''
 set -eu
-unset MISE_ENV __MISE_DIFF
-../bin/mise install
-if [ "${usage_upgrade:-false}" = true ]; then ../bin/mise upgrade; fi
-{% if 'ade-paseo' in mise_env %}
-unit=dev.mise.ade-paseo.service
-if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
-    invocation=$(systemctl --user show "$unit" -p InvocationID --value)
-    ../bin/mise bootstrap linux systemd-units apply --yes
-    if [ "${usage_upgrade:-false}" = true ] &&
-       [ "$invocation" = "$(systemctl --user show "$unit" -p InvocationID --value)" ]; then
-        systemctl --user restart "$unit"
-    fi
+{% if mise_env and ('ade-paseo' in mise_env or 'ade-t3' in mise_env or 'ade-orca' in mise_env) %}
+if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo 'Cannot reach the systemd user manager. For foreground use, run mise deploy <host> --tools-only, then mise serve <host> <ade>.' >&2
+    exit 1
 fi
 {% endif %}
+ports=' '
+for ade in {% for ade in ['paseo', 't3', 'orca'] %}{% if mise_env and 'ade-' ~ ade in mise_env %}{{ ade }} {% endif %}{% endfor %}; do
+    port=$(./mise-scope run port "$ade" --check)
+    case "$ports" in
+        *" $port "*)
+            printf 'Port %s is configured for multiple ADEs. Set distinct ports in the target machine/mise.local.toml.\n' "$port" >&2
+            exit 1
+            ;;
+    esac
+    ports="$ports$port "
+done
+{% if mise_env and 'ade-paseo' in mise_env %}
+./launch paseo check
+{% endif %}
+./mise-scope bootstrap services apply --yes
+exec ./mise-scope run status --wait
 '''
 
-# Keep project tasks on their own mise settings while retaining the tool PATH.
-[env]
-_.path = "{{ env.HOME }}/.local/share/mise-ade/bin"
-MISE_CONFIG_DIR = false
-MISE_SYSTEM_CONFIG_DIR = false
-MISE_CEILING_PATHS = false
-MISE_TRUSTED_CONFIG_PATHS = false
-MISE_DATA_DIR = false
-MISE_STATE_DIR = false
-MISE_CACHE_DIR = false
+[tasks.restart]
+usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
+run = '''
+set -eu
+./mise-scope run port "$usage_ade" --check >/dev/null
+systemctl --user restart "dev.mise.ade-$usage_ade.service"
+exec ./mise-scope run health "$usage_ade" --wait
+'''
+
+[tasks.port]
+quiet = true
+shell = "bash -c"
+usage = '''
+arg "<ade>" { choices "paseo" "t3" "orca" }
+flag "--check" help="Check that the port is free or owned by the matching service"
+'''
+env = { PASEO_PORT = "{{ vars.paseo_port }}", T3_PORT = "{{ vars.t3_port }}", ORCA_PORT = "{{ vars.orca_port }}" }
+run = '''
+set -euo pipefail
+case "$usage_ade" in
+    paseo) port=$PASEO_PORT ;;
+    t3) port=$T3_PORT ;;
+    orca) port=$ORCA_PORT ;;
+esac
+if [[ ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )); then
+    printf '%s_port must be an integer from 1 to 65535.\n' "$usage_ade" >&2
+    exit 2
+fi
+if [ "${usage_check:-false}" = true ]; then
+    source ./listener
+    check_listener "$usage_ade" "$port" "dev.mise.ade-$usage_ade.service"
+fi
+printf '%s\n' "$port"
+'''
+
+[tasks.health]
+quiet = true
+shell = "bash -c"
+usage = '''
+arg "<ade>" { choices "paseo" "t3" "orca" }
+flag "--wait"
+flag "--print-port" help="Print the verified listening port"
+'''
+run = '''
+set -euo pipefail
+source ./listener
+port=$(./mise-scope run port "$usage_ade")
+case "$usage_ade" in
+    paseo) endpoint=http://127.0.0.1:$port/api/health ;;
+    t3) endpoint=http://127.0.0.1:$port/.well-known/t3/environment ;;
+    orca) endpoint=127.0.0.1:$port ;;
+esac
+
+probe() {
+    if [ "$usage_ade" = orca ]; then
+        timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/"$1"' bash "$port" 2>/dev/null
+    else
+        curl --noproxy '*' --fail --silent --max-time 2 "$endpoint" >/dev/null
+    fi
+}
+
+unit=dev.mise.ade-$usage_ade.service
+deadline=$((SECONDS + 60))
+while :; do
+    sockets=$(loopback_listeners "$port")
+    if [ -n "$sockets" ]; then
+        if ! listeners_belong_to_unit "$sockets" "$unit"; then
+            report_port_conflict "$usage_ade" "$port"
+            exit 1
+        fi
+        if systemctl --user is-active --quiet "$unit" 2>/dev/null && probe; then
+            if [ "${usage_print_port:-false}" = true ]; then printf '%s\n' "$port"; fi
+            exit 0
+        fi
+    fi
+    if [ "${usage_wait:-false}" != true ] || (( SECONDS >= deadline )); then
+        printf '%s is not ready at %s.\n' "$unit" "$endpoint" >&2
+        exit 1
+    fi
+    sleep 1
+done
+'''
+
+[tasks.status]
+quiet = true
+usage = 'flag "--wait"'
+run = '''
+set -eu
+set --
+if [ "${usage_wait:-false}" = true ]; then set -- --wait; fi
+printf 'Linger=%s\n' "$(loginctl show-user "$(id -u)" -p Linger --value 2>/dev/null || true)"
+failed=0
+{% for ade in ['paseo', 't3', 'orca'] %}
+unit=dev.mise.ade-{{ ade }}.service
+{% if mise_env and 'ade-' ~ ade in mise_env %}
+if port=$(./mise-scope run health {{ ade }} --print-port "$@"); then
+    printf '{{ ade }}: healthy (%s) on 127.0.0.1:%s\n' "$(systemctl --user is-enabled "$unit" 2>/dev/null || true)" "$port"
+else
+    state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
+    printf '{{ ade }}: unhealthy (%s)\n' "${state:-unknown}" >&2
+    failed=1
+fi
+{% else %}
+if systemctl --user cat "$unit" >/dev/null 2>&1; then
+    state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
+    printf '{{ ade }}: %s, still installed after deselection\n' "${state:-unknown}"
+fi
+{% endif %}
+{% endfor %}
+exit "$failed"
+'''

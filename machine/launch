@@ -1,0 +1,92 @@
+#!/bin/bash
+set -euo pipefail
+root="$HOME/.local/share/mise-ade"
+scope="$root/machine/mise-scope"
+ade=$1
+shift
+
+if [[ "$ade" != exec && ( "$1" == serve || "$1" == service ) ]]; then
+    port=$("$scope" run port "$ade")
+    source "$root/machine/listener"
+    check_listener "$ade" "$port"
+fi
+
+# Use mise to resolve the runtime without exporting its management environment.
+# Existing host tools win on PATH. The private Node is only used to start Paseo.
+host_path=$PATH
+if [[ ":$host_path:" != *":$HOME/.local/bin:"* ]]; then
+    host_path="$host_path:$HOME/.local/bin"
+fi
+runtime_env=$(MISE_ADE_MODE=runtime "$scope" env -s bash)
+eval "$runtime_env"
+bins=$("$scope" bin-paths)
+PATH=$host_path
+while IFS= read -r bin; do
+    case "$bin" in
+        ''|"$root"/data/installs/node/*) ;;
+        *) PATH="$PATH:$(realpath "$bin")" ;;
+    esac
+done <<< "$bins"
+export PATH
+
+umask 077
+cd "$HOME"
+state="$HOME/.local/state/mise-ade"
+case "$ade" in
+    exec) exec "$@" ;;
+    paseo)
+        node_dir=$("$scope" where node)
+        paseo_dir=$("$scope" where npm:@getpaseo/cli)
+        node=$(realpath "$node_dir/bin/node")
+        paseo="$paseo_dir/node_modules/@getpaseo/cli/bin/paseo"
+        unset PASEO_HOST PASEO_PASSWORD PORT
+        export PASEO_HOME="$state/paseo"
+        export PASEO_RELAY_ENABLED=false PASEO_WEB_UI_ENABLED=true
+        if [[ "$1" == password ]]; then
+            mkdir -p "$PASEO_HOME"
+            exec "$node" "$paseo" daemon set-password --home "$PASEO_HOME"
+        fi
+        password_status=$("$node" "$paseo" daemon config get daemon.auth.password --home "$PASEO_HOME" --json)
+        "$node" -e '
+            const { set } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (set === false) {
+                console.error("Set a Paseo daemon password with mise remote <host> paseo:password.");
+                process.exitCode = 1;
+            } else if (set !== true) {
+                console.error("Paseo returned an invalid daemon password status.");
+                process.exitCode = 1;
+            }
+        ' <<< "$password_status"
+        if [[ "$1" == check ]]; then exit; fi
+        export PASEO_LISTEN="127.0.0.1:$port"
+        exec "$node" "$paseo" daemon run --home "$PASEO_HOME"
+        ;;
+    t3)
+        t3=$("$scope" which t3)
+        [[ "$t3" == "$root"/data/* ]]
+        if [[ "$1" == pair ]]; then
+            exec "$t3" auth pairing create --base-dir "$state/t3" --base-url "http://127.0.0.1:$2"
+        fi
+        if [[ "$1" == service ]]; then
+            # T3 writes a startup pairing credential to stdout in foreground mode.
+            exec >/dev/null
+        fi
+        exec "$t3" serve --base-dir "$state/t3" --host 127.0.0.1 --port "$port"
+        ;;
+    orca)
+        orca=$("$scope" which orca-ide)
+        [[ "$orca" == "$root"/data/* ]]
+        export ORCA_USER_DATA_PATH="$state/orca"
+        mkdir -p "$ORCA_USER_DATA_PATH"
+        if [[ "$1" == pair ]]; then
+            exec "$orca" pair --address "127.0.0.1:$2"
+        fi
+        if [[ "$1" == service ]]; then
+            set -- --supervise --no-pairing
+        else
+            set --
+        fi
+        exec "$orca" serve --bind 127.0.0.1 --port "$port" --pairing-address 127.0.0.1 "$@"
+        ;;
+    *) exit 2 ;;
+esac

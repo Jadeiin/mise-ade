@@ -1,56 +1,85 @@
-# 运行 ADE
+# ADE operations
 
-在仓库根目录运行 `mise open dev paseo`、`mise open dev t3` 或 `mise open dev orca`。终端保持前台进程和 SSH 转发，按 Ctrl-C 结束。连接后台服务时，在同一命令后加 `--tunnel-only`。
+Use a Linux target with a systemd user manager. Run this from the control machine to check the user manager even when SSH omits `XDG_RUNTIME_DIR`.
+
+```sh
+ssh devbox 'XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" systemctl --user list-units'
+```
+
+If the account should start its services at boot and keep them running after logout, enable lingering for the deployment account using `loginctl enable-linger <user>` on the target, with administrator help if required.
+
+`mise status dev` checks systemd activity and verifies that the matching unit owns the loopback listener. Paseo and T3 also use HTTP endpoints. Orca uses a TCP connection check. Deploy and restart allow about a minute per service for readiness. View service logs with `journalctl --user -u dev.mise.ade-<ade>.service` on the host. Each service uses `Restart=on-failure`, and Orca also supervises its own runtime.
+
+## Configure listening ports
+
+Choose available ports in `~/.local/share/mise-ade/machine/mise.local.toml` on the target. Each account using the same server needs distinct ports for its running ADEs. Set only the ports you want to change.
+
+```toml
+[vars]
+paseo_port = 16767
+t3_port = 13773
+orca_port = 16768
+```
+
+Set the ports before running `mise deploy dev`. For an already running ADE, use `mise restart dev <ade>` once it is idle to apply a port change. Reopen any existing tunnel after the change. Use `--local-port` with `open` or `serve` to bind a different port on the control machine. For T3 and Orca, pass the same `--local-port` to `pair`.
 
 ## Paseo
 
-首次在终端设置密码，启动后在本地打开 [http://localhost:6767/](http://localhost:6767/)。重新运行会沿用已有密码。
-
-如需后台运行，先设密并结束前台进程。目标机的 systemd 用户管理器可访问时，运行：
+Paseo requires one interactive password setup per target account.
 
 ```sh
-mise remote dev bootstrap linux systemd-units apply
-mise open dev paseo --tunnel-only
+mise deploy dev --tools-only
+mise remote dev paseo:password
+mise deploy dev
+mise open dev paseo
 ```
 
-`mise deploy dev --upgrade` 会重启正在运行的 mise-ade Paseo 用户服务。跨退出登录运行需启用 lingering。
+Open the local address printed by `mise open` in your browser and enter the daemon password. Paseo runs with Node.js 24 LTS and writes to `~/.local/state/mise-ade/paseo`. The official Node binary needs glibc ≥ 2.28, libatomic and `GLIBCXX_3.4.25`. The npm install may require a compiler and Python if a compatible node-pty prebuild is unavailable. [Node.js binary requirements](https://github.com/nodejs/node/blob/v24.x/BUILDING.md#official-binary-platforms-and-toolchains)
 
 ## T3 Code
 
-`ade-t3` 安装带运行时的官方 Linux CLI 归档，需要 glibc。运行 `mise open dev t3` 后，用终端输出的配对链接连接。已有 Node.js 时也可用官方的 `npx t3@latest` 试用。 [T3 官方安装方式](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md)
-
-后台服务使用 T3 原生命令。在目标机的 `~/.local/state/mise-ade/t3/service.env` 设置 `T3CODE_HOST=127.0.0.1` 和 `T3CODE_PORT=3773`。结束前台进程后，在本地运行：
+Select `ade-t3` to install the official standalone Linux archive. It includes the runtime and needs glibc.
 
 ```sh
-mise run remote -- dev exec -- sh -c 'exec t3 service install --base-dir "$HOME/.local/state/mise-ade/t3"'
-mise open dev t3 --tunnel-only
+mise deploy dev
+mise open dev t3 --local-port 13773
+# In another terminal
+mise pair dev t3 --local-port 13773
 ```
 
-Linux 后台运行需要 systemd 用户管理器和 lingering。 [T3 用户服务](https://github.com/pingdotgg/t3code/blob/main/docs/user/background-service.md)
+Open the generated pairing link privately. T3 uses `~/.local/state/mise-ade/t3`. The background launcher discards stdout because foreground startup prints a pairing credential there. [T3 CLI](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/cli.md)
 
 ## Orca Server
 
-`ade-orca` 安装官方 server-only 归档，需要 glibc ≥ 2.28。运行 `mise open dev orca` 后，将终端输出的配对链接添加到 Orca 的 **Settings → Remote Orca Servers**。 [Orca Server 制品与命令](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/remote-servers.mdx#install-only-the-server-on-linux)
-
-后台服务使用 Orca 原生命令。结束前台进程并确保 systemd 用户管理器可访问，然后运行：
+Select `ade-orca` to install the server-only Linux archive. It includes its own Node and needs glibc ≥ 2.28.
 
 ```sh
-mise run remote -- dev exec -- sh -c '
-  export ORCA_USER_DATA_PATH="$HOME/.local/state/mise-ade/orca"
-  exec orca-ide serve service install --command "$(command -v orca-ide)" \
-    --bind 127.0.0.1 --port 6768 --pairing-address 127.0.0.1
-'
-mise open dev orca --tunnel-only
+mise deploy dev
+mise open dev orca --local-port 16768
+# In another terminal
+mise pair dev orca --local-port 16768
 ```
 
-后台运行 T3 或 Orca 时，升级后重跑各自的 `service install` 切换到新的工具路径。配对链接是访问凭据，请通过私密渠道使用。
+Add the pairing link in Orca under **Settings → Remote Orca Servers**. Orca uses `~/.local/state/mise-ade/orca`. Treat pairing links as credentials. [Orca remote server documentation](https://github.com/stablyai/orca/blob/v1.4.285/docs/site/content/docs/remote-servers.mdx)
 
-## 登录 Agent
+## Update, rollback and remove
 
-已有的目标机登录会继续使用。首次登录可直接在当前终端运行所选 Agent。
+- `mise update dev` updates tools within their configured versions and ranges. Existing versions stay installed and running services keep their processes. Once work has finished, use `mise restart dev <ade>` to pick up new tools or a changed `runtime.env`.
+- The registry uses exact stable ADE versions, a Node.js LTS major and `latest` for optional agent and CLI tools. For a repeatable deployment, put exact tool versions in the target's `~/.local/share/mise-ade/machine/mise.local.toml`. Copy each tool's original table, including options such as archive layout or allowed npm builds, and set `version` to the desired value. For rollback, set the earlier version, run `mise deploy dev --tools-only`, then restart the affected service. Use `latest` in the same override to opt in to tracking upstream updates.
+- For artifact and npm dependency locks, set `lockfile = true` under `[settings]` in the target override and generate the locks with `mise run remote -- dev lock`. Keep the generated lockfiles and `.mise/locks/` sidecars with their matching configs in your deployment copy. Copy host-local locks with their host-local configs. Set `locked = true` under `[settings]` to require the locks during deployment. [Mise lockfiles](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/mise-lock.md)
+- Use `mise run remove dev <ade>` to stop and remove that ADE's managed unit, then remove the corresponding `ade-*` entry from the inventory. The command also works after deselection. `mise status dev` reports deselected units that remain installed.
+- Migrate the old mise-managed Paseo service when it is idle. Deploying its changed unit can restart the daemon. When T3 or Orca was installed with its original native service installer, uninstall that service using its native command before deploying the mise-managed replacement. Keep the existing state directories. [T3 service commands](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/background-service.md) · [Orca service commands](https://github.com/stablyai/orca/blob/v1.4.285/docs/site/content/docs/remote-servers.mdx)
+
+## Foreground use and agent login
+
+`mise serve dev <ade>` runs the selected ADE in the SSH foreground on the same loopback port. Stop the background service before using this mode. The command forwards a local port while the SSH session is open and accepts the same `--local-port` option as `mise open`. Paseo uses its saved password. For T3 and Orca, issue a pairing link for your tunnel using `mise pair`.
 
 ```sh
-mise run remote -- dev exec -- codex login --device-auth
-mise run remote -- dev exec -- opencode       # 在 TUI 输入 /connect
-mise run remote -- dev exec -- agy
+mise remote dev exec -- codex login --device-auth
+mise remote dev exec -- opencode
+mise remote dev exec -- agy
 ```
+
+Existing agent credentials are read from the target user's home directory. The ADE receives the host command search path with mise-ade's optional tools appended. The management mise and its Node installation stay outside the project toolchain.
+
+Mise uses the host account's default cache and state directories for the initial SSH bootstrap invocation. This can update its bootstrap last-applied record. Tool installations and subsequent service operations use the private mise-ade directories. Keep the host’s normal mise on PATH when bootstrap prints a PATH hint for the private executable.

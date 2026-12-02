@@ -1,15 +1,13 @@
 [tools."github:pingdotgg/t3code"]
-version = "latest"
+version = "0.1.13"
 os = ["linux"]
 asset_pattern = "t3-*-linux-{{ arch() }}.tar.gz"
 strip_components = 1
 bin_path = "."
 
-[tasks."t3:serve"]
-description = "Serve T3 Code on 127.0.0.1:3773"
-raw = true
-dir = "{{ env.HOME }}"
-run = '''
-unset MISE_ENV __MISE_DIFF
-exec t3 serve --base-dir "$HOME/.local/state/mise-ade/t3" --host 127.0.0.1 --port 3773
-'''
+[bootstrap.services.ade-t3]
+scope = "user"
+description = "T3 Code server for mise-ade"
+command = '/bin/bash "%h/.local/share/mise-ade/machine/launch" t3 service'
+restart = "on-failure"
+requires_tools = true

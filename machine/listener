@@ -1,0 +1,43 @@
+# Read TCP listeners that can receive connections to 127.0.0.1 on this port.
+loopback_listeners() {
+    ss -H -ltnp "sport = :$1" | awk -v port="$1" '
+        {
+            address = $4
+            sub(/%lo:/, ":", address)
+            sub(/%lo]:/, "]:", address)
+        }
+        address == "127.0.0.1:" port || address == "0.0.0.0:" port ||
+        address == "*:" port || address == "[::ffff:127.0.0.1]:" port ||
+        address == "[::ffff:0.0.0.0]:" port
+    '
+}
+
+# A managed service may delegate the listener to a child in the same cgroup.
+listeners_belong_to_unit() {
+    local group socket pids pid
+    group=$(systemctl --user show --property=ControlGroup --value "$2" 2>/dev/null) || return 1
+    [ -n "$group" ] || return 1
+    while IFS= read -r socket; do
+        pids=$(grep -oE 'pid=[0-9]+' <<< "$socket") || return 1
+        for pid in $pids; do
+            awk -F: -v group="$group" '
+                $3 == group || index($3, group "/") == 1 { found = 1 }
+                END { exit !found }
+            ' "/proc/${pid#pid=}/cgroup" 2>/dev/null || return 1
+        done
+    done <<< "$1"
+}
+
+report_port_conflict() {
+    printf '%s needs 127.0.0.1:%s, which is already in use. Set %s_port in the target machine/mise.local.toml.\n' \
+        "$1" "$2" "$1" >&2
+}
+
+check_listener() {
+    local sockets
+    sockets=$(loopback_listeners "$2") || return 1
+    if [ -z "$sockets" ]; then return 0; fi
+    if [ -n "${3:-}" ] && listeners_belong_to_unit "$sockets" "$3"; then return 0; fi
+    report_port_conflict "$1" "$2"
+    return 1
+}
