@@ -1,29 +1,36 @@
-# Read TCP listeners that can receive connections to 127.0.0.1 on this port.
-loopback_listeners() {
-    ss -H -ltnp "sport = :$1" | awk -v port="$1" '
+# Include wildcard listeners that can prevent binding to 127.0.0.1.
+port_listeners() {
+    awk -v port="$1" '
         {
             address = $4
             sub(/%lo:/, ":", address)
             sub(/%lo]:/, "]:", address)
         }
         address == "127.0.0.1:" port || address == "0.0.0.0:" port ||
-        address == "*:" port || address == "[::ffff:127.0.0.1]:" port ||
-        address == "[::ffff:0.0.0.0]:" port
+        address == "*:" port || address == "[::]:" port ||
+        address == "[::ffff:127.0.0.1]:" port || address == "[::ffff:0.0.0.0]:" port
     '
 }
 
-# A managed service may delegate the listener to a child in the same cgroup.
-listeners_belong_to_unit() {
-    local group socket pids pid
-    group=$(systemctl --user show --property=ControlGroup --value "$2" 2>/dev/null) || return 1
-    [ -n "$group" ] || return 1
+unit_group() {
+    systemctl --user show --property=ControlGroup --value "$1" 2>/dev/null
+}
+
+pid_in_group() {
+    awk -F: -v group="$2" '
+        $3 == group || index($3, group "/") == 1 { found = 1 }
+        END { exit !found }
+    ' "/proc/${1#pid=}/cgroup" 2>/dev/null
+}
+
+# A managed service may delegate the listener to a child in its cgroup.
+listeners_belong_to_group() {
+    local socket pids pid
+    [ -n "$2" ] || return 1
     while IFS= read -r socket; do
         pids=$(grep -oE 'pid=[0-9]+' <<< "$socket") || return 1
         for pid in $pids; do
-            awk -F: -v group="$group" '
-                $3 == group || index($3, group "/") == 1 { found = 1 }
-                END { exit !found }
-            ' "/proc/${pid#pid=}/cgroup" 2>/dev/null || return 1
+            pid_in_group "$pid" "$2" || return 1
         done
     done <<< "$1"
 }
@@ -33,11 +40,40 @@ report_port_conflict() {
         "$1" "$2" "$1" >&2
 }
 
-check_listener() {
-    local sockets
-    sockets=$(loopback_listeners "$2") || return 1
+check_port_conflict() {
+    local sockets group
+    sockets=$(ss -H -ltnp "sport = :$2" | port_listeners "$2") || return 1
     if [ -z "$sockets" ]; then return 0; fi
-    if [ -n "${3:-}" ] && listeners_belong_to_unit "$sockets" "$3"; then return 0; fi
+    if [ -n "${3:-}" ] && group=$(unit_group "$3") &&
+        listeners_belong_to_group "$sockets" "$group"; then return 0; fi
     report_port_conflict "$1" "$2"
     return 1
+}
+
+# Status 1 means the expected socket is missing. Status 2 means the check
+# must fail immediately.
+check_service_listener() {
+    local sockets group expected address processes pids pid
+    sockets=$(ss -H -ltnp "sport = :$2") || return 2
+    group=$(unit_group "$3") || group=
+    if [ -n "$group" ]; then
+        while read -r _ _ _ address _ processes; do
+            case "$address" in
+                127.*:*|'[::1]:'*|'[::1%lo]:'*|'[::ffff:127.'*) continue ;;
+            esac
+            pids=$(grep -oE 'pid=[0-9]+' <<< "$processes") || continue
+            for pid in $pids; do
+                if pid_in_group "$pid" "$group"; then
+                    printf '%s is listening on %s outside loopback.\n' "$3" "$address" >&2
+                    return 2
+                fi
+            done
+        done <<< "$sockets"
+    fi
+    expected=$(port_listeners "$2" <<< "$sockets")
+    [ -n "$expected" ] || return 1
+    if ! listeners_belong_to_group "$expected" "$group"; then
+        report_port_conflict "$1" "$2"
+        return 2
+    fi
 }

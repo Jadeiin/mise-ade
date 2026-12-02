@@ -1,0 +1,25 @@
+node_dir=$("$scope" where node)
+paseo_dir=$("$scope" where npm:@getpaseo/cli)
+node=$(realpath "$node_dir/bin/node")
+paseo="$paseo_dir/node_modules/@getpaseo/cli/bin/paseo"
+unset PASEO_HOST PASEO_PASSWORD PORT
+export PASEO_HOME="$state/paseo"
+export PASEO_RELAY_ENABLED=false PASEO_WEB_UI_ENABLED=true
+if [[ "$1" == password ]]; then
+    mkdir -p "$PASEO_HOME"
+    exec "$node" "$paseo" daemon set-password --home "$PASEO_HOME"
+fi
+password_status=$("$node" "$paseo" daemon config get daemon.auth.password --home "$PASEO_HOME" --json)
+"$node" -e '
+    const { set } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (set === false) {
+        console.error("Set a Paseo daemon password with mise remote <host> paseo:password.");
+        process.exitCode = 1;
+    } else if (set !== true) {
+        console.error("Paseo returned an invalid daemon password status.");
+        process.exitCode = 1;
+    }
+' <<< "$password_status"
+if [[ "$1" == check ]]; then exit; fi
+export PASEO_LISTEN="127.0.0.1:$port"
+exec "$node" "$paseo" daemon run --home "$PASEO_HOME"

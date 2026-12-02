@@ -1,0 +1,26 @@
+if [[ "$1" == check || "$1" == probe ]] && ! command -v jq >/dev/null; then
+    printf 'Orca health checks need jq. Install jq on the target or select tool-cli and deploy again.\n' >&2
+    exit 1
+fi
+if [[ "$1" == probe ]]; then
+    orca=$("$scope" -E "$2" which orca-ide)
+else
+    orca=$("$scope" which orca-ide)
+fi
+[[ "$orca" == "$root"/data/* && -x "$orca" ]]
+if [[ "$1" == check ]]; then exit; fi
+export ORCA_USER_DATA_PATH="$state/orca"
+if [[ "$1" == probe ]]; then
+    timeout --kill-after=1 2 "$orca" status --json | jq -e '.result.runtime.reachable == true' >/dev/null
+    exit
+fi
+mkdir -p "$ORCA_USER_DATA_PATH"
+if [[ "$1" == pair ]]; then
+    exec "$orca" pair --address "127.0.0.1:$2"
+fi
+if [[ "$1" == service ]]; then
+    set -- --supervise --no-pairing
+else
+    set --
+fi
+exec "$orca" serve --bind 127.0.0.1 --port "$port" --pairing-address 127.0.0.1 "$@"

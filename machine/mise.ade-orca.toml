@@ -11,3 +11,9 @@ description = "Orca server for mise-ade"
 command = '/bin/bash "%h/.local/share/mise-ade/machine/launch" orca service'
 restart = "on-failure"
 requires_tools = true
+
+[tasks."orca:probe"]
+hide = true
+quiet = true
+usage = 'arg "<port>"'
+run = './launch orca probe "$MISE_ENV"'

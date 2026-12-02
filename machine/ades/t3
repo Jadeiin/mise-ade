@@ -1,0 +1,11 @@
+t3=$("$scope" which t3)
+[[ "$t3" == "$root"/data/* && -x "$t3" ]]
+if [[ "$1" == check ]]; then exit; fi
+if [[ "$1" == pair ]]; then
+    exec "$t3" auth pairing create --base-dir "$state/t3" --base-url "http://127.0.0.1:$2"
+fi
+if [[ "$1" == service ]]; then
+    # T3 writes a startup pairing credential to stdout in foreground mode.
+    exec >/dev/null
+fi
+exec "$t3" serve --base-dir "$state/t3" --host 127.0.0.1 --port "$port"

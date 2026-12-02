@@ -11,3 +11,9 @@ description = "T3 Code server for mise-ade"
 command = '/bin/bash "%h/.local/share/mise-ade/machine/launch" t3 service'
 restart = "on-failure"
 requires_tools = true
+
+[tasks."t3:probe"]
+hide = true
+quiet = true
+usage = 'arg "<port>"'
+run = 'curl --noproxy "*" --fail --silent --max-time 2 "http://127.0.0.1:$usage_port/.well-known/t3/environment" >/dev/null'

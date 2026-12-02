@@ -1,0 +1,1 @@
+{% if bootstrap.host.vars.install_env is defined %}{{ bootstrap.host.vars.install_env | json_encode(pretty=true) }}{% else %}{}{% endif %}

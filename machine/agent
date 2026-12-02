@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+root="$HOME/.local/share/mise-ade"
+name=${0##*/}
+if ! executable=$("$root/machine/mise-scope" which "$name") ||
+    [[ "$executable" != "$root"/data/installs/* ]]; then
+    printf 'No installed mise-ade tool provides %s. Check the selected agent modules.\n' "$name" >&2
+    exit 1
+fi
+exec "$executable" "$@"

@@ -1,8 +1,10 @@
 # Worktree setup
 
-The [example configuration](project/) runs `mise run setup` from each new worktree. Its setup task uses the host's uv to sync an existing Python project's committed `uv.lock`. For a Pixi project, use `pixi install --locked` in the same task.
+[简体中文](README.zh-CN.md)
 
-Copy the relevant files into the source checkout. Review the task and trust the project's mise file for its worktrees.
+The [example configuration](project/) runs `mise run setup` from each new worktree. ADEs use the host's mise when available and fall back to the provisioned mise binary with normal project config and trust. The setup task uses the host's uv to sync an existing Python project's committed `uv.lock`. For a Pixi project, use `pixi install --locked` in the same task.
+
+Copy the relevant files into the source checkout. Review the task and trust the project's mise file for its worktrees on the target. If mise isn't on the target's login PATH, run the trust command through `mise remote dev exec -- sh` from the control machine and change into the project directory first.
 
 ```sh
 mise trust --worktrees

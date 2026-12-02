@@ -1,0 +1,1 @@
+{% if bootstrap.host.vars.runtime_env is defined %}{{ bootstrap.host.vars.runtime_env | json_encode(pretty=true) }}{% else %}{}{% endif %}

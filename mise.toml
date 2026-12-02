@@ -5,7 +5,7 @@ auto_install = false
 env_shell_expand = false
 
 [bootstrap.remote]
-exclude = [".DS_Store", ".env*", "*.env", "*.env.*", "*.local.toml", "*.local.lock", ".agents", ".codex", ".aws", "AGENTS.md", "README.md", "LICENSE", "docs", "examples"]
+exclude = [".DS_Store", ".env*", "*.env", "*.env.*", "*.local.toml", "*.local.lock", ".agents", ".codex", ".aws", "AGENTS.md", "README.md", "README.zh-CN.md", "LICENSE", "docs", "examples"]
 
 [vars]
 remote = "mise bootstrap remote exec"
@@ -36,6 +36,21 @@ mise bootstrap remote --only task --install-mise='~/.local/share/mise-ade/bin/mi
 if [ "${usage_tools_only:-false}" != true ]; then
     exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run deploy </dev/null
 fi
+'''
+
+[tasks.plan]
+description = "Preview deployed configuration or the first bootstrap's file changes"
+raw = true
+usage = '''
+arg "<host>"
+flag "--bootstrap" help="List bootstrap copy and template destinations"
+'''
+run = '''
+set -eu
+if [ "${usage_bootstrap:-false}" = true ]; then
+    exec mise bootstrap remote --dry-run --only dotfiles -- "$usage_host"
+fi
+exec {{ vars.remote }} "$usage_host" -- env MISE_ADE_MODE=install {{ vars.scope }} bootstrap --dry-run --only tools,services </dev/null
 '''
 
 [tasks.open]
@@ -93,8 +108,9 @@ raw = true
 usage = 'arg "<host>"'
 run = 'exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run status </dev/null'
 
-[tasks.update]
-description = "Upgrade tools within their configured versions and ranges"
+[tasks.update-tools]
+alias = "update"
+description = "Upgrade tools within configured versions and ranges without restarting ADEs"
 raw = true
 usage = 'arg "<host>"'
 run = 'exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} upgrade --no-prune </dev/null'
@@ -136,3 +152,5 @@ exec ./machine/mise-scope --stage dot apply --yes
 [dotfiles]
 "~/.local/share/mise-ade/machine" = { source = "machine", mode = "copy", exclude = [".miserc.local.toml", "*.local.toml", "*.local.lock"] }
 "~/.local/share/mise-ade/machine/.miserc.local.toml" = { source = "selection.tera", mode = "template", permissions = "0600" }
+"~/.local/share/mise-ade/config/install.json" = { source = "install.tera", mode = "template", permissions = "0600" }
+"~/.local/share/mise-ade/config/runtime.json" = { source = "runtime.tera", mode = "template", permissions = "0600" }

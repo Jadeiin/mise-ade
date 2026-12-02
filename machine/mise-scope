@@ -13,14 +13,19 @@ fi
 mode=${MISE_ADE_MODE:-}
 mise="$root/bin/mise"
 case "${1:-}" in
-    install|upgrade|lock)
-        mode=install
-        # Downloader settings must already be in the child mise's environment.
-        set -- "$mise" exec -- "$mise" "$@"
-        ;;
-    *) set -- "$mise" "$@" ;;
+    install|upgrade|lock) mode=install ;;
 esac
+if [ "$mode" = install ]; then
+    # Downloader settings must already be in the child mise's environment.
+    set -- "$mise" exec -- "$mise" "$@"
+else
+    set -- "$mise" "$@"
+fi
 if [ "$stage" = true ]; then
+    # Keep the inventory available to dotfile templates after the handoff.
+    if [ -n "${MISE_BOOTSTRAP_HOST:-}" ]; then
+        set -- MISE_BOOTSTRAP_HOST="$MISE_BOOTSTRAP_HOST" "$@"
+    fi
     set -- MISE_ENV="${MISE_ENV:-}" "$@"
 fi
 
