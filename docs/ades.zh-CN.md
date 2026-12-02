@@ -70,7 +70,7 @@ mise pair dev orca --local-port 16768
 
 - `mise plan dev` 使用上次部署写入的主机清单值和目标主机当前的本地覆盖，调用 mise 原生 dry run 预览工具和服务。`mise plan dev --bootstrap` 列出文件复制和模板的目标路径，也适用于新主机。部署时才会渲染模板内容。
 - `mise update-tools dev` 在已配置的版本或版本范围内更新工具，保留原有安装和运行中的服务进程。`mise run update dev` 仍可作为别名使用。待工作结束后，执行 `mise restart dev <ade>` 以使用新运行时或更新后的运行环境设置。
-- 要变更固定的 ADE 版本，请从包含新版本声明的仓库副本运行 `mise deploy dev --tools-only`，待服务空闲后重启。Renovate 的 mise 管理器会读取 mise 配置中的固定版本，也会发现新增的 ADE 模块。合并版本更新前，请检查上游发行包和 CLI 的兼容性。见 [Renovate 的 mise 管理器](https://docs.renovatebot.com/modules/manager/mise/)。
+- Renovate 会为 mise 管理的依赖自动创建版本更新 PR，涵盖 ADE 模块。主版本升级须人工审查并合并，次版本和补丁版本可在没有 CI 检查的情况下自动合并。要部署新的 ADE 固定版本，请从包含新版本声明的仓库副本运行 `mise deploy dev --tools-only`，待服务空闲后重启。见 [Renovate 的 mise 管理器](https://docs.renovatebot.com/modules/manager/mise/)。
 - 仓库固定了各 ADE 的稳定版本和 Node.js 的 LTS 主版本，可选 Agent 和 CLI 工具则使用 `latest`。如需重复部署相同版本，请在目标主机的 `~/.local/share/mise-ade/machine/mise.local.toml` 中指定精确版本。复制各工具原有的配置表，保留包内目录布局、允许执行的 npm 构建等选项，再将 `version` 设为所需值。回滚时先填入旧版本，再运行 `mise deploy dev --tools-only` 并重启受影响的服务。可在同一覆盖文件中使用 `latest` 来跟踪上游更新。
 - 如需锁定发行包和 npm 依赖，请在目标主机覆盖配置的 `[settings]` 中设置 `lockfile = true`，然后运行 `mise run remote -- dev lock` 生成锁文件。将生成的锁文件和 `.mise/locks/` 附属文件与对应配置一并保存在部署副本中。复制主机本地配置时也要复制其对应锁文件。在 `[settings]` 中设置 `locked = true`，可要求部署时使用锁文件。见 [mise 锁文件文档](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/mise-lock.md)。
 - 用 `mise run remove dev <ade>` 停止并移除对应的受管理单元，再从主机清单中移除对应的 `ade-*` 条目。该命令在取消选择模块后也可用。`mise status dev` 会列出已取消选择但仍安装的单元。`mise open dev <ade>` 仍会检查并转发取消选择后继续运行的服务。如果当前工具配置已无法解析该 ADE 的运行时，请先重新选择模块再重启。
