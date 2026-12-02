@@ -36,7 +36,7 @@ listeners_belong_to_group() {
 }
 
 report_port_conflict() {
-    printf '%s needs 127.0.0.1:%s, which is already in use. Set %s_port in the target machine/mise.local.toml.\n' \
+    printf '%s needs 127.0.0.1:%s, which is already in use. Set %s_port in the inventory or the target machine/mise.local.toml.\n' \
         "$1" "$2" "$1" >&2
 }
 

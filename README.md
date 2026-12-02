@@ -8,7 +8,7 @@ Deploy **Paseo**, **T3 Code**, **Orca Server** and shared coding tools over SSH.
 
 ## Deploy
 
-Use mise **2026.12.0 or later** on the control machine. If you specify `mise_bin` in the inventory, use a binary that meets the same minimum.
+Use a mise version that meets `min_version` on the control machine and for any `mise_bin` specified in the inventory. [Controller configuration](mise.toml)
 
 The target needs OpenSSH, Bash, `tar`, `curl`, `ss` from iproute2, and a working systemd user manager. Orca's health check also needs `jq`, available through `tool-cli` or the host. Enable lingering for the target account if the service should survive logout or start at boot. See the [ADE guide](docs/ades.md) for Linux build and runtime requirements.
 

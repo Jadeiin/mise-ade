@@ -7,11 +7,6 @@ lockfile = false
 npm.package_manager = "aube"
 system_packages.sudo = false
 
-[vars]
-paseo_port = 6767
-t3_port = 3773
-orca_port = 6768
-
 [[env]]
 _.file = { path = "{% if mise_env and env.MISE_ADE_MODE == 'install' and 'net-mirror' in mise_env %}{{ config_root }}/network/mirror.dotenv{% else %}/dev/null{% endif %}" }
 
@@ -25,8 +20,11 @@ _.file = { path = "{% if env.MISE_ADE_MODE in ['install', 'runtime'] %}{{ env.HO
 _.file = { path = "{% if env.MISE_ADE_MODE == 'install' %}{{ env.HOME }}/.config/mise-ade/install.env{% elif env.MISE_ADE_MODE == 'runtime' %}{{ env.HOME }}/.config/mise-ade/runtime.env{% else %}/dev/null{% endif %}", optional = true }
 
 [tasks.deploy]
+usage = 'flag "--tools-only"'
 run = '''
 set -eu
+./mise-scope install
+if [ "${usage_tools_only:-false}" = true ]; then exit 0; fi
 {% if mise_env and ('ade-paseo' in mise_env or 'ade-t3' in mise_env or 'ade-orca' in mise_env) %}
 if ! systemctl --user show-environment >/dev/null 2>&1; then
     echo 'Cannot reach the systemd user manager. For foreground use, run mise deploy <host> --tools-only, then mise serve <host> <ade>.' >&2
@@ -38,7 +36,7 @@ for ade in {% for ade in ['paseo', 't3', 'orca'] %}{% if mise_env and 'ade-' ~ a
     port=$(./mise-scope run port "$ade" --check)
     case "$ports" in
         *" $port "*)
-            printf 'Port %s is configured for multiple ADEs. Set distinct ports in the target machine/mise.local.toml.\n' "$port" >&2
+            printf 'Port %s is configured for multiple ADEs. Set distinct ports in the inventory or the target machine/mise.local.toml.\n' "$port" >&2
             exit 1
             ;;
     esac
@@ -66,7 +64,7 @@ usage = '''
 arg "<ade>" { choices "paseo" "t3" "orca" }
 flag "--check" help="Check that the port is free or owned by the matching service"
 '''
-env = { PASEO_PORT = "{{ vars.paseo_port }}", T3_PORT = "{{ vars.t3_port }}", ORCA_PORT = "{{ vars.orca_port }}" }
+env = { PASEO_PORT = "{{ vars.paseo_port | default(value=6767) }}", T3_PORT = "{{ vars.t3_port | default(value=3773) }}", ORCA_PORT = "{{ vars.orca_port | default(value=6768) }}" }
 run = '''
 set -euo pipefail
 case "$usage_ade" in

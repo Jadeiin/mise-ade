@@ -21,6 +21,10 @@ if [ "$mode" = install ]; then
 else
     set -- "$mise" "$@"
 fi
+if [ "$mode" = runtime ]; then
+    # The Paseo adapter starts its own Node without adding it to project PATH.
+    set -- MISE_DISABLE_TOOLS=node "$@"
+fi
 if [ "$stage" = true ]; then
     # Keep the inventory available to dotfile templates after the handoff.
     if [ -n "${MISE_BOOTSTRAP_HOST:-}" ]; then

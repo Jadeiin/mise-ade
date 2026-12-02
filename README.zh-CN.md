@@ -8,7 +8,7 @@
 
 ## 部署
 
-控制端需要 mise **2026.12.0 或更高版本**。如果在主机清单中指定 `mise_bin`，该二进制文件也需满足此版本要求。
+控制端的 mise 以及主机清单中指定的 `mise_bin` 都需要满足 `min_version`。见[控制端配置](mise.toml)。
 
 目标主机需要 OpenSSH、Bash、`tar`、`curl`、iproute2 提供的 `ss`，以及可用的 systemd 用户管理器。Orca 的健康检查还需要 `jq`，可使用宿主机上的版本或由 `tool-cli` 模块安装。若要让服务在退出登录后继续运行，或随主机开机启动，请为目标账户启用 linger。各 ADE 的 Linux 发行包和运行要求见 [ADE 运维指南](docs/ades.zh-CN.md)。
 

@@ -19,14 +19,11 @@ if [[ ":$host_path:" != *":$HOME/.local/bin:"* ]]; then
     host_path="$host_path:$HOME/.local/bin"
 fi
 runtime_env=$(MISE_ADE_MODE=runtime "$scope" env -s bash)
+bins=$(MISE_ADE_MODE=runtime "$scope" bin-paths)
 eval "$runtime_env"
-bins=$("$scope" bin-paths)
 PATH=$host_path
 while IFS= read -r bin; do
-    case "$bin" in
-        ''|"$root"/data/installs/node/*) ;;
-        *) PATH="$PATH:$(realpath "$bin")" ;;
-    esac
+    if [[ -n "$bin" ]]; then PATH="$PATH:$(realpath "$bin")"; fi
 done <<< "$bins"
 PATH="$PATH:$root/bin"
 export PATH

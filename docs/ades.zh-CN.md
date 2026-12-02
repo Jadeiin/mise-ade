@@ -16,16 +16,16 @@ ssh devbox 'XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" systemctl -
 
 ## 配置监听端口
 
-在目标主机的 `~/.local/share/mise-ade/machine/mise.local.toml` 中选择可用端口。共享同一服务器的账户须为各自运行的 ADE 分配不同的端口。只需填写想要修改的端口。
+在控制端的主机清单里指定可用的回环端口。共享同一服务器的账户须为各自运行的 ADE 分配不同的端口。只需填写想要修改的端口。
 
 ```toml
-[vars]
+[bootstrap.remote.hosts.dev.vars]
 paseo_port = 16767
 t3_port = 13773
 orca_port = 16768
 ```
 
-在运行 `mise deploy dev` 前设置端口。如果 ADE 已经运行，请在它空闲时用 `mise restart dev <ade>` 应用端口变更，然后重新打开已有的隧道。使用 `open` 或 `serve` 时，可以通过 `--local-port` 指定控制端监听的端口。配对 T3 和 Orca 时，给 `pair` 传入相同的 `--local-port`。
+目标端 `~/.local/share/mise-ade/machine/mise.local.toml` 中的 `[vars]` 优先。首次部署前设置端口。如果 ADE 已经运行，先用 `mise deploy dev --tools-only` 写入清单变更，再等它空闲时执行 `mise restart dev <ade>` 并重新打开隧道。使用 `open` 或 `serve` 时，可以通过 `--local-port` 指定控制端监听的端口。配对 T3 和 Orca 时，给 `pair` 传入相同的 `--local-port`。
 
 ## Paseo
 
@@ -38,7 +38,9 @@ mise deploy dev
 mise open dev paseo
 ```
 
-在浏览器中打开 `mise open` 打印的本地地址，输入守护进程密码。Paseo 使用 Node.js 24 LTS，数据存放在 `~/.local/state/mise-ade/paseo`。Node.js 官方二进制需要 glibc ≥ 2.28、libatomic 和 `GLIBCXX_3.4.25`。如果没有兼容的 node-pty 预编译包，npm 安装可能需要编译器和 Python。见 [Node.js 二进制运行要求](https://github.com/nodejs/node/blob/v24.x/BUILDING.md#official-binary-platforms-and-toolchains)。
+在浏览器中打开 `mise open` 打印的本地地址，输入守护进程密码。Paseo 使用由 mise 管理的 Node.js 运行时，数据存放在 `~/.local/state/mise-ade/paseo`。Node.js 官方二进制需要 glibc ≥ 2.28、libatomic 和 `GLIBCXX_3.4.25`。如果没有兼容的 node-pty 预编译包，npm 安装可能需要编译器和 Python。见 [Node.js 二进制运行要求](https://github.com/nodejs/node/blob/main/BUILDING.md#official-binary-platforms-and-toolchains)。
+
+Paseo Desktop 可通过 **Add host → Remote SSH** 连接已运行的服务。填入 SSH 地址和 daemon 密码。服务使用自定义端口时，可填 `ssh://devbox?daemonPort=16767`。见 [Paseo SSH 连接](https://paseo.sh/docs/connectivity#ssh)。
 
 ## T3 Code
 
@@ -51,7 +53,7 @@ mise open dev t3 --local-port 13773
 mise pair dev t3 --local-port 13773
 ```
 
-请私下打开生成的配对链接。T3 使用 `~/.local/state/mise-ade/t3` 存放数据。由 mise 管理的后台启动器将 stderr 保留在 journal 中，并丢弃 stdout，以免启动时输出的配对凭据进入日志。T3 原生服务通过自己的启动器抑制配对输出。见 [T3 CLI 文档](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/cli.md)。
+请私下打开生成的配对链接。T3 使用 `~/.local/state/mise-ade/t3` 存放数据。由 mise 管理的后台启动器将 stderr 保留在 journal 中，并丢弃 stdout，以免启动时输出的配对凭据进入日志。T3 原生服务通过自己的启动器抑制配对输出。见 [T3 CLI 文档](https://github.com/pingdotgg/t3code/blob/main/docs/user/cli.md)。
 
 ## Orca Server
 
@@ -64,17 +66,23 @@ mise open dev orca --local-port 16768
 mise pair dev orca --local-port 16768
 ```
 
-在 Orca 的 **Settings → Remote Orca Servers** 中添加配对链接。Orca 使用 `~/.local/state/mise-ade/orca` 存放数据。请像保管凭据一样保管配对链接。见 [Orca 远程服务端文档](https://github.com/stablyai/orca/blob/v1.4.285/docs/site/content/docs/remote-servers.mdx)。
+在 Orca 的 **Settings → Remote Orca Servers** 中添加配对链接。Orca 使用 `~/.local/state/mise-ade/orca` 存放数据。请像保管凭据一样保管配对链接。自行建立 SSH 隧道时，也可以在目标端用部署账户调用 Orca CLI，给 `--address` 填入控制端的转发端口。见 [Orca 原生配对](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/remote-servers.mdx#pair-without-restarting-the-server)。
+
+```sh
+orca=$("$HOME/.local/share/mise-ade/machine/mise-scope" which orca-ide)
+ORCA_USER_DATA_PATH="$HOME/.local/state/mise-ade/orca" "$orca" pair --address 127.0.0.1:16768
+```
 
 ## 更新、回滚与移除
 
 - `mise plan dev` 使用上次部署写入的主机清单值和目标主机当前的本地覆盖，调用 mise 原生 dry run 预览工具和服务。`mise plan dev --bootstrap` 列出文件复制和模板的目标路径，也适用于新主机。部署时才会渲染模板内容。
 - `mise update-tools dev` 在已配置的版本或版本范围内更新工具，保留原有安装和运行中的服务进程。`mise run update dev` 仍可作为别名使用。待工作结束后，执行 `mise restart dev <ade>` 以使用新运行时或更新后的运行环境设置。
-- Renovate 会为 mise 管理的依赖自动创建版本更新 PR，涵盖 ADE 模块。主版本升级须人工审查并合并，次版本和补丁版本可在没有 CI 检查的情况下自动合并。要部署新的 ADE 固定版本，请从包含新版本声明的仓库副本运行 `mise deploy dev --tools-only`，待服务空闲后重启。见 [Renovate 的 mise 管理器](https://docs.renovatebot.com/modules/manager/mise/)。
+- Renovate 会为 mise 管理的依赖创建版本更新 PR，涵盖 ADE 模块。次版本和补丁版本可自动合并，主版本升级由人工审查并合并。要部署新的 ADE 固定版本，先运行 `mise deploy dev --tools-only`，待服务空闲后重启。完整部署可能在单元定义变更时重启服务。`--tools-only` 跳过应用服务定义，同时更新部署配置、工具和启动器。见 [Renovate 的 mise 管理器](https://docs.renovatebot.com/modules/manager/mise/)。
+- `mise remote dev ls` 显示安装版本和当前配置的版本声明。加上 `--current` 可只查看当前选择的工具。运行中的版本请在所连接的 ADE 中查看，特别是安装新版本后尚未重启时。见 [mise 工具列表](https://mise.jdx.dev/cli/ls.html)。
 - 仓库固定了各 ADE 的稳定版本和 Node.js 的 LTS 主版本，可选 Agent 和 CLI 工具则使用 `latest`。如需重复部署相同版本，请在目标主机的 `~/.local/share/mise-ade/machine/mise.local.toml` 中指定精确版本。复制各工具原有的配置表，保留包内目录布局、允许执行的 npm 构建等选项，再将 `version` 设为所需值。回滚时先填入旧版本，再运行 `mise deploy dev --tools-only` 并重启受影响的服务。可在同一覆盖文件中使用 `latest` 来跟踪上游更新。
-- 如需锁定发行包和 npm 依赖，请在目标主机覆盖配置的 `[settings]` 中设置 `lockfile = true`，然后运行 `mise run remote -- dev lock` 生成锁文件。将生成的锁文件和 `.mise/locks/` 附属文件与对应配置一并保存在部署副本中。复制主机本地配置时也要复制其对应锁文件。在 `[settings]` 中设置 `locked = true`，可要求部署时使用锁文件。见 [mise 锁文件文档](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/mise-lock.md)。
+- 如需锁定发行包和 npm 依赖，请在目标主机覆盖配置的 `[settings]` 中设置 `lockfile = true`，然后运行 `mise run remote -- dev lock` 生成锁文件。将生成的锁文件和 `.mise/locks/` 附属文件与对应配置一并保存在部署副本中。复制主机本地配置时也要复制其对应锁文件。在 `[settings]` 中设置 `locked = true`，可要求部署时使用锁文件。见 [mise 锁文件文档](https://mise.jdx.dev/dev-tools/mise-lock.html)。
 - 用 `mise run remove dev <ade>` 停止并移除对应的受管理单元，再从主机清单中移除对应的 `ade-*` 条目。该命令在取消选择模块后也可用。`mise status dev` 会列出已取消选择但仍安装的单元。`mise open dev <ade>` 仍会检查并转发取消选择后继续运行的服务。如果当前工具配置已无法解析该 ADE 的运行时，请先重新选择模块再重启。
-- 请在旧版由 mise 管理的 Paseo 服务空闲时迁移。部署发生变化的单元可能重启守护进程。如果 T3 或 Orca 是用其原生服务安装器安装的，先用原生命令卸载对应服务，然后再部署由 mise 管理的版本。请保留已有状态目录。见 [T3 服务命令](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/background-service.md)和 [Orca 服务命令](https://github.com/stablyai/orca/blob/v1.4.285/docs/site/content/docs/remote-servers.mdx)。
+- 如果原生 ADE 服务占用了配置的端口，先用原生命令停止该服务，再部署由 mise 管理的服务。保留原有状态目录。见 [T3 服务命令](https://github.com/pingdotgg/t3code/blob/main/docs/user/background-service.md)和 [Orca 服务命令](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/remote-servers.mdx)。
 
 ## 前台运行
 
@@ -84,7 +92,7 @@ mise pair dev orca --local-port 16768
 
 ADE 使用部署时安装的运行时。ADE 启动命令时，先搜索服务或 SSH 会话的宿主机 `PATH`，再搜索目标账户的 `~/.local/bin`（如果它尚未在 `PATH` 中），最后搜索私有目录中的 Agent 和 CLI 工具。用 mise 运行项目命令时，会读取项目的 mise 配置并使用项目选定的工具。如果目标主机的 `PATH` 中找不到 mise，则使用随部署提供的 mise 二进制，读取用户常规的 mise 配置、数据和信任设置。见 [worktree 示例](../examples/worktrees/README.zh-CN.md)。
 
-如果宿主机已有相同的 Agent，且希望 ADE 使用 mise-ade 安装的版本，请配置 `~/.local/share/mise-ade/machine/agents/` 下的 `codex`、`opencode` 或 `agy`。配置时将 `~` 展开为目标用户的主目录。对应设置是 Paseo 的 provider 命令、T3 的 **Binary path** 或 Orca 的 **Command**。每次调用启动器时，都会解析当前托管版本，并保留项目的工作目录和环境。如果登录也要使用同一托管版本，请显式调用启动器。
+选择 `agent-*` 模块会安装对应工具。要让 Provider 随 mise-ade 更新，请把它的命令指向 `~/.local/share/mise-ade/machine/agents/` 下对应启动器的绝对路径。对应设置是 Paseo 的 Provider 命令、T3 的 **Binary path** 或 Orca 的 **Command**。每次调用启动器时，都会解析当前托管版本，并保留项目的工作目录和环境。如果登录也要使用同一托管版本，请显式调用启动器。
 
 ```sh
 mise remote dev exec -- .local/share/mise-ade/machine/agents/codex login --device-auth

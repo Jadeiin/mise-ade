@@ -32,10 +32,9 @@ flag "--tools-only" help="Install tools for foreground use or first-time passwor
 run = '''
 set -eu
 mise bootstrap remote --only task --install-mise='~/.local/share/mise-ade/bin/mise' --yes -- "$usage_host"
-{{ vars.remote }} "$usage_host" -- {{ vars.scope }} install </dev/null
-if [ "${usage_tools_only:-false}" != true ]; then
-    exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run deploy </dev/null
-fi
+set --
+if [ "${usage_tools_only:-false}" = true ]; then set -- --tools-only; fi
+exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run deploy "$@" </dev/null
 '''
 
 [tasks.plan]
@@ -152,5 +151,6 @@ exec ./machine/mise-scope --stage dot apply --yes
 [dotfiles]
 "~/.local/share/mise-ade/machine" = { source = "machine", mode = "copy", exclude = [".miserc.local.toml", "*.local.toml", "*.local.lock"] }
 "~/.local/share/mise-ade/machine/.miserc.local.toml" = { source = "selection.tera", mode = "template", permissions = "0600" }
+"~/.local/share/mise-ade/machine/.mise/conf.d/ports.toml" = { source = "ports.tera", mode = "template" }
 "~/.local/share/mise-ade/config/install.json" = { source = "install.tera", mode = "template", permissions = "0600" }
 "~/.local/share/mise-ade/config/runtime.json" = { source = "runtime.tera", mode = "template", permissions = "0600" }
