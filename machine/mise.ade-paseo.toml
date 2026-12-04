@@ -1,6 +1,6 @@
 [tools]
 node = "24"
-"npm:@getpaseo/cli" = { version = "0.18.2", allow_builds = ["node-pty"] }
+"npm:@getpaseo/cli" = { version = "0.19.1", allow_builds = ["node-pty"] }
 
 [bootstrap.services.ade-paseo]
 scope = "user"
