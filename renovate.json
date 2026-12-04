@@ -5,7 +5,9 @@
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch"],
+      "dependencyDashboardApproval": false,
       "automerge": true,
+      "platformAutomerge": false,
       "ignoreTests": true
     }
   ]
