@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Configure network access in the target account. For downloads, set the proxy or mirror variables in the environment where you run mise. For example:
+Configure network access in the target account. For downloads, set the proxy or mirror variables in the environment where you run mise. The example below sets a proxy for installation.
 
 ```sh
 HTTPS_PROXY=http://proxy.example.org:3128 \

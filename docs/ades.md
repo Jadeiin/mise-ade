@@ -17,7 +17,7 @@ t3_port = 13773
 orca_port = 16768
 ```
 
-Restart the affected service when idle after changing its port, then reopen the SSH tunnel. Other users on the server can connect to loopback ports, so use each ADE's explicit password or pairing task. For example, with T3 on the default target port, open the tunnel on the client:
+Restart the affected service when idle after changing its port, then reopen the SSH tunnel. Other users on the server can connect to loopback ports, so use each ADE's explicit password or pairing task. For T3 on the default target port, run the following on the client.
 
 ```sh
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:3773 devbox

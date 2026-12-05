@@ -2,7 +2,7 @@ if [[ "$action" == probe ]]; then
     exec curl --noproxy '*' --fail --silent --max-time 2 "http://127.0.0.1:$3/api/health" >/dev/null
 fi
 
-paseo=$(ade_binary npm:@getpaseo/cli bin/paseo)
+paseo=$(ade_binary npm:@getpaseo/cli node_modules/.bin/paseo)
 unset PASEO_HOST PASEO_PASSWORD PORT
 if [[ "$action" == password ]]; then
     exec "$paseo" daemon set-password
