@@ -2,64 +2,56 @@
 
 [English](README.md)
 
-使用 mise 以声明式配置在远程 Linux 主机上部署智能体开发环境（ADE），无需 root 权限。
+**智能体开发环境（Agentic Development Environment，简称 ADE）** 在主机上运行编码智能体，并通过客户端管理会话和项目。**mise-ade** 用声明式配置在 Linux 上部署 [Paseo](https://paseo.sh/)、[T3 Code](https://t3.codes/) 和 [Orca Server](https://orca.dev/docs/remote-servers)，通过账户现有的 mise 管理 ADE 用户服务，并可选地更新 Agent CLI 和开发工具。
 
-通过 SSH 部署 **Paseo**、**T3 Code**、**Orca Server** 及共享的开发工具。在 mise 主机清单（inventory）中为各主机组合模块，配置首次部署所需的镜像和代理，并将部署的工具存放在独立目录中。通过绑定到回环地址的 SSH 隧道连接各 ADE。
+## 在目标机部署
 
-## 部署
-
-控制端的 mise 以及主机清单中指定的 `mise_bin` 都需要满足 `min_version`。见[控制端配置](mise.toml)。
-
-目标主机需要 OpenSSH、Bash、`tar`、`curl`、iproute2 提供的 `ss`，以及可用的 systemd 用户管理器。Orca 的健康检查还需要 `jq`，可使用宿主机上的版本或由 `tool-cli` 模块安装。若要让服务在退出登录后继续运行，或随主机开机启动，请为目标账户启用 linger。各 ADE 的 Linux 发行包和运行要求见 [ADE 运维指南](docs/ades.zh-CN.md)。
+在运行服务的 Linux 账户中执行以下步骤。安装需要 mise 2026.12.0 或更高版本、Bash、curl 和 iproute2 提供的 `ss`。后台服务需要可用的 systemd 用户管理器。Orca 健康检查还需要 `jq`，可通过 `tool-cli` 模块安装。需要在退出登录后继续运行时，请为该账户启用 linger。
 
 ```sh
-cp examples/inventory/mise.local.toml mise.local.toml
-# 将 devbox 改为 SSH 配置中的 Host 别名。
-mise trust
+mise_config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
+mkdir -p "$mise_config/conf.d"
+git clone https://github.com/Jadeiin/mise-ade.git "$mise_config/conf.d/mise-ade"
 ```
 
-在主机条目中设置 `mise_env`，也可将它设为清单默认值。用 `mise_env = []` 表示不选择任何模块。已有服务通过 `mise run remove` 单独移除。
+审阅检出的仓库，将它保留在该路径或链接到该路径。在 mise 配置目录的 `miserc.local.toml` 中，将所需模块加入 `env` 数组，保留已有选择。
 
-运行 `mise plan dev --bootstrap` 可查看引导时复制文件和生成模板文件的目标路径。该命令会通过 SSH 将部署目录和 mise 临时上传到目标主机。模板内容在部署时渲染。
+```toml
+env = ["ade-paseo", "agent-codex", "tool-update"]
+```
 
-示例清单启用了 Paseo。先安装工具并设置守护进程密码，再部署服务并打开隧道。
+示例选择 Paseo、Codex 和 mise 后台更新服务。还可以选择 `ade-t3`、`ade-orca`、`agent-opencode`、`agent-antigravity` 和 `tool-cli`（gh、rg、fd 和 jq）。同一主机可运行多个 ADE。将模块选择写入 `miserc.local.toml`，让后台更新服务和登录 shell 读取相同的配置。
+
+部署 Paseo 时，先设置一次守护进程密码。
 
 ```sh
-mise deploy dev --tools-only
-mise remote dev paseo:password
-mise deploy dev
-mise open dev paseo
+mise run ade:deploy --tools-only
+mise run ade:paseo:password
+mise run ade:deploy
 ```
 
-使用 T3 或 Orca 时，选择 `ade-t3` 或 `ade-orca`，然后运行 `mise deploy dev`。同一主机可以选择多个 ADE。
+仅部署 T3 或 Orca 时，可以直接执行 `mise run ade:deploy`。若要先预览并跳过工具安装，运行 `mise run --skip-tools ade:plan`。
 
-| 模块 | 隧道命令 | 默认监听端口 |
-| --- | --- | --- |
-| `ade-paseo` | `mise open dev paseo` | 6767 |
-| `ade-t3` | `mise open dev t3` | 3773 |
-| `ade-orca` | `mise open dev orca` | 6768 |
+## 从桌面客户端连接
 
-在共享服务器上，请为每个 ADE 配置一个可用的远端回环端口。`open`、`serve` 和 `pair` 默认在控制端使用相同的端口号。用 `--local-port` 指定控制端端口时，配对 T3 或 Orca 也要传入相同的值。见 [配置监听端口](docs/ades.zh-CN.md#配置监听端口)。
+- **Paseo** 在 **Settings → Add host → Remote SSH** 中填写 SSH 地址和守护进程密码。[Paseo SSH](https://paseo.sh/docs/connectivity#ssh)
+- **T3 Code** 先在目标机启动 mise 托管的服务，再在 **Settings → Environments → Add environment → SSH** 中填写目标账户的 SSH 地址。[T3 SSH](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/remote-access.md#desktop-managed-ssh)
+- **Orca Server** 在桌面客户端为已配对的服务配置 SSH 路径，选择 SSH 目标和服务端口。[Orca 连接步骤](docs/ades.zh-CN.md#通过-ssh-连接-orca-server)
 
-在连接期间保持隧道开启。在另一个终端运行 `mise pair dev t3` 或 `mise pair dev orca` 来配对客户端。
-
-## 管理服务
+## 更新和运维
 
 ```sh
-mise status dev
-mise plan dev
-mise update-tools dev
-mise restart dev paseo
-mise run remove dev paseo
+mise run --skip-tools ade:status
+mise upgrade --global --dry-run
+mise run --skip-tools ade:restart paseo
+mise run --skip-tools ade:remove paseo
 ```
 
-请在 ADE 空闲时重启。移除服务后，从主机清单中取消选择相应模块，以免后续部署再次安装服务。移除服务会保留 ADE 的凭据、会话和项目。如果目标主机没有 systemd 用户管理器，先运行 `mise deploy dev --tools-only`，再用 `mise serve dev <ade>` 前台运行。
+可选的 `tool-update` 模块启动 mise 原生更新服务，更新启用了自动更新的全局工具。更新 ADE 时先拉取仓库，再运行 `mise run ade:deploy --tools-only`，空闲后重启服务。移除只影响服务，应用数据保留。将对应模块从 `miserc.local.toml` 移除可避免后续部署重新创建服务。
 
-可选模块包括 `agent-codex`、`agent-opencode`、`agent-antigravity` 和 `tool-cli`（gh、rg、fd 和 jq）。项目命令优先使用宿主机工具，也可回退到随部署提供的 mise。如需让 Agent 版本跟随 mise-ade 更新，请在 ADE 中明确配置管理版启动器。见 [工具优先级与登录](docs/ades.zh-CN.md#工具优先级与登录)。
-
-- [ADE 配置、升级与回滚](docs/ades.zh-CN.md)
-- [镜像、代理与目标主机本地覆盖](examples/network/README.zh-CN.md)
-- [使用 mise 和 uv 配置 worktree 钩子](examples/worktrees/README.zh-CN.md)
+- [ADE 配置、升级与迁移](docs/ades.zh-CN.md)
+- [镜像与代理](docs/network.zh-CN.md)
+- [使用 mise 和 uv 配置 worktree](docs/worktrees.zh-CN.md)
 - [上游部署接口](docs/upstream.zh-CN.md)
 
 [MIT](LICENSE)

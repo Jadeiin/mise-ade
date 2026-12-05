@@ -1,0 +1,17 @@
+[tools."github:pingdotgg/t3code"]
+version = "0.1.13"
+os = ["linux"]
+asset_pattern = "t3-*-linux-{{ arch() }}.tar.gz"
+strip_components = 1
+bin_path = "."
+auto_update = false
+bump = false
+
+[bootstrap.services.ade-t3]
+scope = "user"
+description = "T3 Code server"
+command = '''
+/bin/sh -c 'exec "$${MISE_CONFIG_DIR:-$${XDG_CONFIG_HOME:-$$HOME/.config}/mise}/conf.d/mise-ade/machine/launch" t3 service'
+'''
+restart = "on-failure"
+requires_tools = true

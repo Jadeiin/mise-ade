@@ -1,0 +1,2 @@
+[bootstrap.services.mise-tool-update]
+builtin = "tool-update"

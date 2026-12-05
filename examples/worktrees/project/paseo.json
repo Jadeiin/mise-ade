@@ -1,5 +1,0 @@
-{
-  "worktree": {
-    "setup": ["mise run setup"]
-  }
-}
