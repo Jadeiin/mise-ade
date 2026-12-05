@@ -1,3 +1,0 @@
-[tasks.setup]
-description = "Sync Python dependencies from the committed lockfile"
-run = "uv sync --locked"

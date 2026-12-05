@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-在 Linux 上将 **Paseo**、**T3 Code** 和 **Orca Server** 部署为 systemd 用户服务。可选的 Agent 和 CLI 工具共用用户级 mise。客户端通过 OpenSSH 隧道访问回环端口。
+**智能体开发环境（Agentic Development Environment，简称 ADE）** 在主机上运行编码智能体，并通过客户端管理会话和项目。**mise-ade** 用声明式配置在 Linux 上部署 [Paseo](https://paseo.sh/)、[T3 Code](https://t3.codes/) 和 [Orca Server](https://orca.dev/docs/remote-servers)，通过账户现有的 mise 管理 ADE 用户服务，并可选地更新 Agent CLI 和开发工具。
 
 ## 在目标机部署
 
@@ -22,51 +22,36 @@ env = ["ade-paseo", "agent-codex", "tool-update"]
 
 示例选择 Paseo、Codex 和 mise 后台更新服务。还可以选择 `ade-t3`、`ade-orca`、`agent-opencode`、`agent-antigravity` 和 `tool-cli`（gh、rg、fd 和 jq）。同一主机可运行多个 ADE。将模块选择写入 `miserc.local.toml`，让后台更新服务和登录 shell 读取相同的配置。
 
-```sh
-mise run --skip-tools ade:plan
-mise run --skip-tools ade:deploy --tools-only
-mise run --skip-tools ade:paseo:password
-mise run --skip-tools ade:deploy
-```
-
-Paseo 需要先设置一次密码。T3 和 Orca 可直接运行 `ade:deploy`。任务使用 `--skip-tools`，让工具安装由部署步骤显式执行。前台使用时，先运行 `ade:deploy --tools-only`，再运行 `mise run --skip-tools ade:serve <ade>`。
-
-## 连接
-
-在目标机检查服务并获取端口。
+部署 Paseo 时，先设置一次守护进程密码。
 
 ```sh
-mise run --skip-tools ade:health paseo --print-port
+mise run ade:deploy --tools-only
+mise run ade:paseo:password
+mise run ade:deploy
 ```
 
-在客户端用目标机的 SSH 主机名和已验证的端口建立隧道。
+仅部署 T3 或 Orca 时，可以直接执行 `mise run ade:deploy`。若要先预览并跳过工具安装，运行 `mise run --skip-tools ade:plan`。
 
-```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:6767:127.0.0.1:6767 devbox
-```
+## 从桌面客户端连接
 
-| ADE | 默认端口 |
-| --- | --- |
-| Paseo | 6767 |
-| T3 Code | 3773 |
-| Orca Server | 6768 |
-
-使用 T3 或 Orca 时，保持隧道打开，在目标机运行 `mise run --skip-tools ade:pair <ade> --local-port <客户端端口>`。使用 Paseo 时，在转发后的地址输入守护进程密码。
+- **Paseo** 在 **Settings → Add host → Remote SSH** 中填写 SSH 地址和守护进程密码。[Paseo SSH](https://paseo.sh/docs/connectivity#ssh)
+- **T3 Code** 先在目标机启动 mise 托管的服务，再在 **Settings → Environments → Add environment → SSH** 中填写目标账户的 SSH 地址。[T3 SSH](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/remote-access.md#desktop-managed-ssh)
+- **Orca Server** 在桌面客户端为已配对的服务配置 SSH 路径，选择 SSH 目标和服务端口。[Orca 连接步骤](docs/ades.zh-CN.md#通过-ssh-连接-orca-server)
 
 ## 更新和运维
 
 ```sh
 mise run --skip-tools ade:status
-mise upgrade --global --no-prune --dry-run
+mise upgrade --global --dry-run
 mise run --skip-tools ade:restart paseo
 mise run --skip-tools ade:remove paseo
 ```
 
-可选的 `tool-update` 模块启动 mise 原生更新服务，更新启用了自动更新的全局工具。更新 ADE 时先拉取仓库，再运行 `ade:deploy --tools-only`，空闲后重启服务。移除只影响服务，应用数据保留。将对应模块从 `miserc.local.toml` 移除可避免后续部署重新创建服务。
+可选的 `tool-update` 模块启动 mise 原生更新服务，更新启用了自动更新的全局工具。更新 ADE 时先拉取仓库，再运行 `mise run ade:deploy --tools-only`，空闲后重启服务。移除只影响服务，应用数据保留。将对应模块从 `miserc.local.toml` 移除可避免后续部署重新创建服务。
 
 - [ADE 配置、升级与迁移](docs/ades.zh-CN.md)
-- [镜像与代理](examples/network/README.zh-CN.md)
-- [使用 mise 和 uv 配置 worktree](examples/worktrees/README.zh-CN.md)
+- [镜像与代理](docs/network.zh-CN.md)
+- [使用 mise 和 uv 配置 worktree](docs/worktrees.zh-CN.md)
 - [上游部署接口](docs/upstream.zh-CN.md)
 
 [MIT](LICENSE)

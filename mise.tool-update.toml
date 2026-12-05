@@ -1,3 +1,2 @@
 [bootstrap.services.mise-tool-update]
 builtin = "tool-update"
-environment = { MISE_UPGRADE_AUTO_PRUNE = "false" }

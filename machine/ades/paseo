@@ -10,7 +10,7 @@ fi
 
 password_status=$("$paseo" daemon config get daemon.auth.password --json)
 if ! grep -Eq '"set"[[:space:]]*:[[:space:]]*true([[:space:]]*[,}]|[[:space:]]*$)' <<< "$password_status"; then
-    echo 'Set a Paseo daemon password with mise run --skip-tools ade:paseo:password.' >&2
+    echo 'Set a Paseo daemon password with mise run ade:paseo:password.' >&2
     exit 1
 fi
 if [[ "$action" == check ]]; then exit; fi

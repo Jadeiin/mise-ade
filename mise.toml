@@ -86,7 +86,7 @@ raw = true
 quiet = true
 usage = '''
 arg "<ade>" { choices "t3" "orca" }
-flag "--local-port <port>" help="Port on the client side of the SSH tunnel"
+flag "--local-port <port>" help="Client port advertised in the pairing link"
 '''
 run = 'exec ./machine/launch "$usage_ade" pair "${usage_local_port:-}"'
 
