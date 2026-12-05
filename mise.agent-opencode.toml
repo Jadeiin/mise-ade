@@ -1,0 +1,2 @@
+[tools]
+"npm:@opencode/cli" = { version = "latest", node = "24", allow_builds = ["@opencode/cli"], auto_update = true }

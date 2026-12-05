@@ -2,64 +2,71 @@
 
 [简体中文](README.zh-CN.md)
 
-Declarative, rootless provisioning of remote agentic development environments with mise.
+Deploy **Paseo**, **T3 Code** and **Orca Server** as systemd user services on Linux. Install optional agents and CLI tools in the same user-level mise store. Connect to each ADE over an OpenSSH loopback tunnel.
 
-Deploy **Paseo**, **T3 Code**, **Orca Server** and shared coding tools over SSH. Compose modules per host in the mise inventory, configure mirrors and proxies for the first deployment, and keep provisioned tools in a private store. Connect to each ADE through a loopback SSH tunnel.
+## Deploy on the target
 
-## Deploy
-
-Use a mise version that meets `min_version` on the control machine and for any `mise_bin` specified in the inventory. [Controller configuration](mise.toml)
-
-The target needs OpenSSH, Bash, `tar`, `curl`, `ss` from iproute2, and a working systemd user manager. Orca's health check also needs `jq`, available through `tool-cli` or the host. Enable lingering for the target account if the service should survive logout or start at boot. See the [ADE guide](docs/ades.md) for Linux build and runtime requirements.
+Run these steps in the Linux account that will run the services. Installation requires mise 2026.12.0 or later, Bash, curl, iproute2's `ss` and a working systemd user manager for background services. Orca health checks also need `jq`, which the optional `tool-cli` module can install. Enable linger on accounts that need services to survive logout.
 
 ```sh
-cp examples/inventory/mise.local.toml mise.local.toml
-# Edit devbox to match a Host in your SSH configuration.
-mise trust
+mise_config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
+mkdir -p "$mise_config/conf.d"
+git clone https://github.com/Jadeiin/mise-ade.git "$mise_config/conf.d/mise-ade"
 ```
 
-Set `mise_env` on an inventory host or as an inventory default. Use `mise_env = []` to select no modules. Remove existing services separately with `mise run remove`.
+Review the checkout and keep it at this location or link it here. Add the desired modules to the `env` array in your mise config directory's `miserc.local.toml`, preserving any existing selections.
 
-Run `mise plan dev --bootstrap` to list the bootstrap's copy and template destinations. This connects over SSH and temporarily stages the checkout and mise on the target. Template contents are rendered during deploy.
+```toml
+env = ["ade-paseo", "agent-codex", "tool-update"]
+```
 
-The example selects Paseo. Start by setting its daemon password, then deploy and open the tunnel.
+The example selects Paseo, Codex and mise's background updater. Other modules are `ade-t3`, `ade-orca`, `agent-opencode`, `agent-antigravity` and `tool-cli` (gh, rg, fd and jq). Multiple ADEs can run on the same host. Persist the selection in `miserc.local.toml` so the updater and login shells see the same tools.
 
 ```sh
-mise deploy dev --tools-only
-mise remote dev paseo:password
-mise deploy dev
-mise open dev paseo
+mise run --skip-tools ade:plan
+mise run --skip-tools ade:deploy --tools-only
+mise run --skip-tools ade:paseo:password
+mise run --skip-tools ade:deploy
 ```
 
-For T3 or Orca, select `ade-t3` or `ade-orca` and start with `mise deploy dev`. You can select several ADEs on the same host.
+Paseo needs the password step once. For T3 or Orca you can start with `ade:deploy`. Use `--skip-tools` with these tasks so installation happens in the explicit deploy step. For foreground use, install with `ade:deploy --tools-only` and run `mise run --skip-tools ade:serve <ade>`.
 
-| Module | Tunnel | Default listening port |
-| --- | --- | --- |
-| `ade-paseo` | `mise open dev paseo` | 6767 |
-| `ade-t3` | `mise open dev t3` | 3773 |
-| `ade-orca` | `mise open dev orca` | 6768 |
+## Connect
 
-On shared servers, configure an available remote loopback port for each ADE. `open`, `serve`, and `pair` use that port on the client by default. Use `--local-port` to override the client port and pass the same value when pairing T3 or Orca. [Configuring ports](docs/ades.md#configure-listening-ports)
-
-Keep the tunnel open while connected. Run `mise pair dev t3` or `mise pair dev orca` from a second terminal to pair the client.
-
-## Manage services
+Check the service and find its port on the target.
 
 ```sh
-mise status dev
-mise plan dev
-mise update-tools dev
-mise restart dev paseo
-mise run remove dev paseo
+mise run --skip-tools ade:health paseo --print-port
 ```
 
-Restart when the ADE is idle. Remove its module from the inventory to keep it removed during subsequent deploys. Removal preserves the ADE's credentials, sessions and projects. For a machine without a systemd user manager, use `mise deploy dev --tools-only` followed by `mise serve dev <ade>`.
+On the client, open a tunnel using the target's SSH host and verified port.
 
-Optional modules include `agent-codex`, `agent-opencode`, `agent-antigravity` and `tool-cli` (gh, rg, fd and jq). Projects keep host tool precedence and can use the provisioned mise as a fallback. Configure a managed agent explicitly in the ADE when its version should follow mise-ade's updates. See [tool precedence](docs/ades.md#tool-precedence-and-agent-login).
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:6767:127.0.0.1:6767 devbox
+```
 
-- [ADE setup, upgrades and rollback](docs/ades.md)
-- [Combine mirrors, proxies and host-local overrides](examples/network/README.md)
-- [Worktree hooks for mise and uv](examples/worktrees/README.md)
+| ADE | Default port |
+| --- | --- |
+| Paseo | 6767 |
+| T3 Code | 3773 |
+| Orca Server | 6768 |
+
+For T3 and Orca, run `mise run --skip-tools ade:pair <ade> --local-port <client-port>` on the target while the tunnel is open. For Paseo, use the daemon password when connecting to the forwarded address.
+
+## Update and manage
+
+```sh
+mise run --skip-tools ade:status
+mise upgrade --global --no-prune --dry-run
+mise run --skip-tools ade:restart paseo
+mise run --skip-tools ade:remove paseo
+```
+
+The optional `tool-update` module starts mise's native updater for opted-in global tools. To update an ADE, pull the checkout, run `ade:deploy --tools-only` and restart the ADE when idle. Service removal retains the application's data. Remove the ADE module from `miserc.local.toml` to prevent a later deploy from recreating the service.
+
+- [ADE configuration, updates and migration](docs/ades.md)
+- [Mirrors and proxies](examples/network/README.md)
+- [Worktree setup with mise and uv](examples/worktrees/README.md)
 - [Upstream deployment interfaces](docs/upstream.md)
 
 [MIT](LICENSE)

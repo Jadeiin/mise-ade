@@ -2,9 +2,9 @@
 
 [English](README.md) · [中文首页](../../README.zh-CN.md)
 
-示例会在每个新建 worktree 中运行 `mise run setup`。ADE 优先使用宿主机的 mise。回退到随部署提供的 mise 二进制时，仍沿用常规的项目配置和信任设置。示例的 setup 任务通过宿主机上的 uv，按已有 Python 项目提交的 `uv.lock` 同步依赖。Pixi 项目可在同一任务中改用 `pixi install --locked`。见 [示例配置](project/)。
+各 ADE 在每个新 worktree 中运行 [示例配置](project/) 的 `mise run setup`。mise 会按项目配置解析工具和信任设置。setup 任务通过 uv 同步 Python 项目已提交的 `uv.lock`。Pixi 项目可在同一任务中使用 `pixi install --locked`。
 
-将所需文件复制到源仓库的工作目录。审阅 setup 任务后，在目标主机上信任项目的 mise 配置，使其适用于 worktree。如果目标主机登录时的 `PATH` 中没有 mise，可从控制端先运行 `mise remote dev exec -- sh`，再进入项目目录执行以下命令。
+将所需文件复制到源仓库的工作目录。审阅 setup 任务后，在目标机进入项目目录，信任项目的 mise 配置，使其适用于 worktree。
 
 ```sh
 mise trust --worktrees

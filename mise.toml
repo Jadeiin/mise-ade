@@ -1,156 +1,191 @@
 min_version = "2026.12.0"
 
-[settings]
-auto_install = false
-env_shell_expand = false
+[tasks."ade:deploy"]
+description = "Install the configured tools and apply the selected ADE user services"
+raw = true
+usage = 'flag "--tools-only" help="Install tools without applying services"'
+run = '''
+set -eu
+mise -C / install
+if [ "${usage_tools_only:-false}" = true ]; then exit 0; fi
+{% if mise_env and ('ade-paseo' in mise_env or 'ade-t3' in mise_env or 'ade-orca' in mise_env or 'tool-update' in mise_env) %}
+if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo 'Cannot reach the systemd user manager. Use ade:deploy --tools-only and ade:serve for foreground use.' >&2
+    exit 1
+fi
+{% endif %}
+ports=' '
+for ade in {% for ade in ['paseo', 't3', 'orca'] %}{% if mise_env and 'ade-' ~ ade in mise_env %}{{ ade }} {% endif %}{% endfor %}; do
+    port=$(mise -C / run --skip-tools ade:port "$ade" --check)
+    case "$ports" in
+        *" $port "*)
+            printf 'Port %s is configured for multiple ADEs. Set distinct ports in your mise config.local.toml.\n' "$port" >&2
+            exit 1
+            ;;
+    esac
+    ports="$ports$port "
+    ./machine/launch "$ade" check
+done
+mise -C / run --skip-tools ade:services
+exec mise -C / run --skip-tools ade:status --wait
+'''
 
-[bootstrap.remote]
-exclude = [".DS_Store", ".env*", "*.env", "*.env.*", "*.local.toml", "*.local.lock", ".agents", ".codex", ".aws", "AGENTS.md", "README.md", "README.zh-CN.md", "LICENSE", "docs", "examples"]
+[tasks."ade:plan"]
+description = "Preview tool installation and service applies"
+raw = true
+run = '''
+set -eu
+mise -C / bootstrap --dry-run --only tools
+exec mise -C / run --skip-tools ade:services --dry-run
+'''
 
-[vars]
-remote = "mise bootstrap remote exec"
-scope = '''sh -c 'exec "$HOME/.local/share/mise-ade/machine/mise-scope" "$@"' sh'''
-launch = '''sh -c 'exec "$HOME/.local/share/mise-ade/machine/launch" "$@"' sh'''
-local_port = '''
-local_port=${usage_local_port:-$port}
-case "$local_port" in
-    ''|*[!0-9]*) echo "Choose a local port between 1 and 65535." >&2; exit 2;;
+[tasks."ade:services"]
+hide = true
+usage = 'flag "--dry-run"'
+run = '''
+set -eu
+set -- --yes
+if [ "${usage_dry_run:-false}" = true ]; then set -- "$@" --dry-run; fi
+for module in {% for module in ['ade-paseo', 'ade-t3', 'ade-orca', 'tool-update'] %}{% if mise_env and module in mise_env %}{{ module }} {% endif %}{% endfor %}; do
+    # Apply only this module's service. The running unit uses ordinary user config.
+    MISE_GLOBAL_CONFIG_FILE="$PWD/mise.$module.toml" MISE_SYSTEM_CONFIG_FILE=/dev/null/disabled.toml \
+        MISE_CEILING_PATHS=/ mise -C / bootstrap services apply "$@"
+done
+'''
+
+[tasks."ade:restart"]
+description = "Restart one ADE user service"
+usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
+run = '''
+set -eu
+mise -C / run --skip-tools ade:port "$usage_ade" --check >/dev/null
+./machine/launch "$usage_ade" check
+systemctl --user restart "dev.mise.ade-$usage_ade.service"
+exec mise -C / run --skip-tools ade:health "$usage_ade" --wait
+'''
+
+[tasks."ade:remove"]
+description = "Remove one ADE user service and retain its data"
+usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
+run = 'exec mise -C / bootstrap services remove "ade-$usage_ade" --yes'
+
+[tasks."ade:serve"]
+description = "Run one ADE in the foreground on loopback"
+raw = true
+usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
+run = 'exec ./machine/launch "$usage_ade" serve'
+
+[tasks."ade:paseo:password"]
+description = "Set the password for the user's Paseo daemon"
+raw = true
+run = 'exec ./machine/launch paseo password'
+
+[tasks."ade:pair"]
+description = "Issue a pairing link for T3 Code or Orca"
+raw = true
+quiet = true
+usage = '''
+arg "<ade>" { choices "t3" "orca" }
+flag "--local-port <port>" help="Port on the client side of the SSH tunnel"
+'''
+run = 'exec ./machine/launch "$usage_ade" pair "${usage_local_port:-}"'
+
+[tasks."ade:port"]
+description = "Print the configured loopback port"
+quiet = true
+shell = "bash -c"
+usage = '''
+arg "<ade>" { choices "paseo" "t3" "orca" }
+flag "--check" help="Check that the port is free or owned by the matching service"
+'''
+env = { PASEO_PORT = "{{ vars.paseo_port | default(value=6767) }}", T3_PORT = "{{ vars.t3_port | default(value=3773) }}", ORCA_PORT = "{{ vars.orca_port | default(value=6768) }}" }
+run = '''
+set -euo pipefail
+source ./machine/listener
+case "$usage_ade" in
+    paseo) port=$PASEO_PORT ;;
+    t3) port=$T3_PORT ;;
+    orca) port=$ORCA_PORT ;;
 esac
-if ! [ "$local_port" -ge 1 ] || ! [ "$local_port" -le 65535 ]; then
-    echo "Choose a local port between 1 and 65535." >&2
+if ! valid_port "$port"; then
+    printf '%s_port must be an integer from 1 to 65535.\n' "$usage_ade" >&2
     exit 2
 fi
-'''
-
-[tasks.deploy]
-description = "Install the selected modules and start their user services"
-raw = true
-usage = '''
-arg "<host>" help="Host name in the inventory"
-flag "--tools-only" help="Install tools for foreground use or first-time password setup"
-'''
-run = '''
-set -eu
-mise bootstrap remote --only task --install-mise='~/.local/share/mise-ade/bin/mise' --yes -- "$usage_host"
-set --
-if [ "${usage_tools_only:-false}" = true ]; then set -- --tools-only; fi
-exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run deploy "$@" </dev/null
-'''
-
-[tasks.plan]
-description = "Preview deployed configuration or the first bootstrap's file changes"
-raw = true
-usage = '''
-arg "<host>"
-flag "--bootstrap" help="List bootstrap copy and template destinations"
-'''
-run = '''
-set -eu
-if [ "${usage_bootstrap:-false}" = true ]; then
-    exec mise bootstrap remote --dry-run --only dotfiles -- "$usage_host"
+if [ "${usage_check:-false}" = true ]; then
+    check_port_conflict "$usage_ade" "$port" "dev.mise.ade-$usage_ade.service"
 fi
-exec {{ vars.remote }} "$usage_host" -- env MISE_ADE_MODE=install {{ vars.scope }} bootstrap --dry-run --only tools,services </dev/null
+printf '%s\n' "$port"
 '''
 
-[tasks.open]
-description = "Forward a local port to a running ADE service"
-raw = true
+[tasks."ade:health"]
+description = "Verify one ADE service and its loopback listener"
+quiet = true
+shell = "bash -c"
 usage = '''
-arg "<host>"
 arg "<ade>" { choices "paseo" "t3" "orca" }
-flag "--local-port <port>" help="Bind this local port instead of the remote listening port"
+flag "--wait"
+flag "--print-port" help="Print the verified listening port"
 '''
+run = '''
+set -euo pipefail
+source ./machine/listener
+port=$(mise -C / run --skip-tools ade:port "$usage_ade")
+unit=dev.mise.ade-$usage_ade.service
+deadline=$((SECONDS + 60))
+while :; do
+    probe_error=
+    if check_service_listener "$usage_ade" "$port" "$unit"; then
+        if systemctl --user is-active --quiet "$unit" 2>/dev/null &&
+            probe_error=$(./machine/launch "$usage_ade" probe "$port" 2>&1); then
+            if [ "${usage_print_port:-false}" = true ]; then printf '%s\n' "$port"; fi
+            exit 0
+        fi
+    elif [ "$?" -ne 1 ]; then
+        exit 1
+    fi
+    if [ "${usage_wait:-false}" != true ] || (( SECONDS >= deadline )); then
+        printf '%s is not ready at 127.0.0.1:%s.\n' "$unit" "$port" >&2
+        if [ -n "$probe_error" ]; then printf '%s\n' "$probe_error" >&2; fi
+        exit 1
+    fi
+    sleep 1
+done
+'''
+
+[tasks."ade:status"]
+description = "Show ADE service, health and lingering status"
+quiet = true
+usage = 'flag "--wait"'
 run = '''
 set -eu
-port=$({{ vars.remote }} "$usage_host" -- {{ vars.scope }} run health "$usage_ade" --print-port </dev/null)
-{{ vars.local_port }}
-printf 'Forwarding 127.0.0.1:%s to %s/%s on port %s\n' "$local_port" "$usage_host" "$usage_ade" "$port"
-exec {{ vars.remote }} --ssh-option "LocalForward=127.0.0.1:$local_port 127.0.0.1:$port" \
-    --ssh-option ExitOnForwardFailure=yes --ssh-option SessionType=none "$usage_host" -- true </dev/null
-'''
-
-[tasks.serve]
-description = "Run the selected ADE in the foreground with an SSH tunnel"
-raw = true
-usage = '''
-arg "<host>"
-arg "<ade>" { choices "paseo" "t3" "orca" }
-flag "--local-port <port>" help="Bind this local port instead of the remote listening port"
-'''
-run = '''
-set -eu
-port=$({{ vars.remote }} "$usage_host" -- {{ vars.scope }} run port "$usage_ade" --check </dev/null)
-{{ vars.local_port }}
-printf 'Forwarding 127.0.0.1:%s to %s/%s on port %s\n' "$local_port" "$usage_host" "$usage_ade" "$port"
-exec {{ vars.remote }} -t --ssh-option "LocalForward=127.0.0.1:$local_port 127.0.0.1:$port" \
-    --ssh-option ExitOnForwardFailure=yes "$usage_host" -- {{ vars.launch }} "$usage_ade" serve
-'''
-
-[tasks.pair]
-description = "Issue a pairing link for a forwarded T3 Code or Orca service"
-raw = true
-usage = '''
-arg "<host>"
-arg "<ade>" { choices "t3" "orca" }
-flag "--local-port <port>" help="Local port passed to mise open"
-'''
-run = '''
-set -eu
-port=$({{ vars.remote }} "$usage_host" -- {{ vars.scope }} run port "$usage_ade" </dev/null)
-{{ vars.local_port }}
-exec {{ vars.remote }} "$usage_host" -- {{ vars.launch }} "$usage_ade" pair "$local_port"
-'''
-
-[tasks.status]
-description = "Show service, health and lingering status"
-raw = true
-usage = 'arg "<host>"'
-run = 'exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run status </dev/null'
-
-[tasks.update-tools]
-alias = "update"
-description = "Upgrade tools within configured versions and ranges without restarting ADEs"
-raw = true
-usage = 'arg "<host>"'
-run = 'exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} upgrade --no-prune </dev/null'
-
-[tasks.restart]
-description = "Restart an installed ADE service after its work has finished"
-raw = true
-usage = '''
-arg "<host>"
-arg "<ade>" { choices "paseo" "t3" "orca" }
-'''
-run = 'exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} run restart "$usage_ade" </dev/null'
-
-[tasks.remove]
-description = "Stop and remove a managed ADE service, retaining its data"
-raw = true
-usage = '''
-arg "<host>"
-arg "<ade>" { choices "paseo" "t3" "orca" }
-'''
-run = 'exec {{ vars.remote }} "$usage_host" -- {{ vars.scope }} bootstrap services remove "ade-$usage_ade" --yes </dev/null'
-
-[tasks.remote]
-description = "Run private mise commands or use exec for the ADE runtime environment"
-raw = true
-raw_args = true
-file = "tasks/remote"
-
-[tasks.bootstrap]
-run = '''
-{# Read the original SSH environment. Different defaults distinguish an absent MISE_ENV from an explicit empty value. #}
-{% if get_env(name="MISE_ENV", default="") != get_env(name="MISE_ENV", default="unset") %}
-echo 'Set mise_env in the host inventory. Use mise_env = [] to select no modules.' >&2
-exit 1
+set --
+if [ "${usage_wait:-false}" = true ]; then set -- --wait; fi
+printf 'Linger=%s\n' "$(loginctl show-user "$(id -u)" -p Linger --value 2>/dev/null || true)"
+failed=0
+{% for ade in ['paseo', 't3', 'orca'] %}
+unit=dev.mise.ade-{{ ade }}.service
+{% if mise_env and 'ade-' ~ ade in mise_env %}
+if port=$(mise -C / run --skip-tools ade:health {{ ade }} --print-port "$@"); then
+    printf '{{ ade }}: healthy (%s) on 127.0.0.1:%s\n' "$(systemctl --user is-enabled "$unit" 2>/dev/null || true)" "$port"
+else
+    state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
+    printf '{{ ade }}: unhealthy (%s)\n' "${state:-unknown}" >&2
+    failed=1
+fi
+{% else %}
+if systemctl --user cat "$unit" >/dev/null 2>&1; then
+    state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
+    printf '{{ ade }}: %s, still installed after deselection\n' "${state:-unknown}"
+fi
 {% endif %}
-exec ./machine/mise-scope --stage dot apply --yes
+{% endfor %}
+{% if mise_env and 'tool-update' in mise_env %}
+if systemctl --user is-active --quiet dev.mise.mise-tool-update.service; then
+    printf 'mise-tool-update: active\n'
+else
+    printf 'mise-tool-update: inactive\n' >&2
+    failed=1
+fi
+{% endif %}
+exit "$failed"
 '''
-
-[dotfiles]
-"~/.local/share/mise-ade/machine" = { source = "machine", mode = "copy", exclude = [".miserc.local.toml", "*.local.toml", "*.local.lock"] }
-"~/.local/share/mise-ade/machine/.miserc.local.toml" = { source = "selection.tera", mode = "template", permissions = "0600" }
-"~/.local/share/mise-ade/machine/.mise/conf.d/ports.toml" = { source = "ports.tera", mode = "template" }
-"~/.local/share/mise-ade/config/install.json" = { source = "install.tera", mode = "template", permissions = "0600" }
-"~/.local/share/mise-ade/config/runtime.json" = { source = "runtime.tera", mode = "template", permissions = "0600" }
