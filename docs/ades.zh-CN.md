@@ -72,9 +72,28 @@ mise 默认会在任务运行前安装当前配置中声明、但尚未装入 mi
 
 部署任务只应用已选模块文件中的服务。用 `systemctl --user edit dev.mise.ade-<ade>.service` 配置 systemd 覆盖。若要应用自己在 mise 中声明的单元，先预览，再运行 `mise -C / bootstrap linux systemd-units apply`。更新器等通用用户服务的账户级应用命令是 `mise -C / bootstrap services apply`。[服务应用范围](upstream.zh-CN.md#mise)
 
+## Agent Provider
+
+把所需 Agent 模块加入 `miserc.local.toml`，再运行 `mise run --skip-tools ade:deploy --tools-only`。使用运行 ADE 的 Linux 账户登录各 Agent。
+
+| 模块 | Agent | 在目标机登录 |
+| --- | --- | --- |
+| `agent-antigravity` | Antigravity | 运行 `mise exec -- agy`，按提示登录。[Paseo 设置说明](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/supported-providers/antigravity.md#getting-started) |
+| `agent-claude` | Claude Code | 运行 `mise exec -- claude auth login`。[Claude 设置说明](https://code.claude.com/docs/en/setup) |
+| `agent-codex` | Codex | 运行 `mise exec -- codex login`。无桌面的主机可先在 ChatGPT 设置中启用设备码登录，再加 `--device-auth`。[Codex 登录说明](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) |
+| `agent-copilot` | GitHub Copilot CLI | 运行 `mise exec -- copilot login`。[Copilot 登录说明](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) |
+| `agent-opencode` | OpenCode 2 | 运行 `mise exec -- opencode`，用 `/connect` 添加模型服务。[OpenCode 模型服务](https://opencode.ai/docs/providers/) |
+| `agent-pi` | Pi | 运行 `mise exec -- pi`，用 `/login` 添加模型服务。[Pi 快速入门](https://docs.pi.dev/latest/quickstart) |
+
+- **Paseo** 使用目标机已安装的 CLI。如果 `agy` 已通过 SSH 登录，Paseo 却由 systemd 启动，请查看 Antigravity 的诊断报告。CLI 在 SSH 和 systemd 会话中可能使用不同的凭据。[Paseo Provider](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/providers.md) · [Antigravity 登录排查](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/supported-providers/antigravity.md#paseo-shows-different-models-than-agy-models)
+- **T3 Code** 在 **Settings → Providers** 中选择目标环境，再启用 Claude、OpenCode 和 Pi。复用 Codex 的 CLI 登录时，用 **Configure manually** 添加实例。Antigravity 的 **Binary path** 填 `agy`，然后在 T3 Code 中完成登录。Copilot 选 **Add provider → Show more → Local ACP command**，名称填 Copilot，可执行文件填 `copilot`，参数填 `--acp`。[T3 Provider 设置](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/install.md#providers) · [复用 Codex 登录](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/providers-codex.md#use-an-existing-codex-login) · [Antigravity 设置](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/providers-antigravity.md#set-up-antigravity) · [本机 ACP](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/providers-acp.md#add-an-agent)
+- **Orca Server** 在配对的服务器上运行已安装的 CLI。从该服务器的工作区选择 Agent。能否使用 Chat UI 取决于服务端和客户端的支持情况。[远端 Orca Server](https://github.com/stablyai/orca/blob/v1.4.292/docs/site/content/docs/remote-servers.mdx#use-the-remote-server) · [Orca Agent](https://github.com/stablyai/orca/blob/v1.4.292/docs/site/content/docs/agents/supported.mdx) · [Chat UI 支持范围](https://github.com/stablyai/orca/blob/v1.4.292/docs/site/content/docs/agents/native-chat.mdx#availability)
+
+所有 Agent 模块都启用了 mise 自动更新。选择 `tool-update` 并完整部署后，mise 会定时检查。若由 mise 负责版本更新，可以在 `runtime.env` 中为 ADE 启动的 CLI 设置 `AGY_CLI_DISABLE_AUTO_UPDATE=true` 和 `COPILOT_AUTO_UPDATE=false`，关闭 Antigravity 和 Copilot 自带的后台更新。从 shell 直接使用时，在 shell 环境中设置相同变量。Claude 在 `~/.claude/settings.json` 的 `env` 中将 `DISABLE_AUTOUPDATER` 设为 `"1"`。[mise 更新](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/index.md#scheduled-tool-updates) · [Antigravity 更新](https://antigravity.google/docs/cli/troubleshooting/) · [Copilot 环境变量](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#environment-variables) · [Claude 更新](https://code.claude.com/docs/en/setup#disable-auto-updates)
+
 ## 项目工具
 
-ADE 启动器通过 mise 解析已安装的 ADE 可执行文件。其子进程使用账户的常规工具和项目配置，服务的 PATH 也包含作为回退的用户级 mise shims。在目标账户中用 ADE 将要调用的同一可执行文件登录 Codex、OpenCode 等 Agent。用 `mise exec -- codex login --device-auth` 可明确使用由 mise 配置的版本。
+ADE 启动器通过 mise 解析已安装的 ADE 可执行文件。其子进程使用账户的常规工具和项目配置，服务的 PATH 也包含作为回退的用户级 mise shims。
 
 npm 模块使用内嵌 aube 为各工具绑定 Node。mise 2026.12.0 支持在普通安装中使用这些绑定。启用严格锁定模式的账户请参考[上游接口](upstream.zh-CN.md)中的限制。
 

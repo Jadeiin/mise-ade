@@ -20,7 +20,7 @@ git clone https://github.com/Jadeiin/mise-ade.git "$mise_config/conf.d/ade"
 env = ["ade-paseo", "agent-codex", "tool-update"]
 ```
 
-示例选择 Paseo、Codex 和 mise 后台更新服务。还可以选择 `ade-t3`、`ade-orca`、`agent-opencode`、`agent-antigravity` 和 `tool-cli`（gh、rg、fd 和 jq）。同一主机可运行多个 ADE。将模块选择写入 `miserc.local.toml`，让后台更新服务和登录 shell 读取相同的配置。
+示例选择 Paseo、Codex 和 mise 后台更新服务。同一主机还可运行 `ade-t3` 和 `ade-orca`。需要 gh、rg、fd 和 jq 时选择 `tool-cli`。将模块选择写入 `miserc.local.toml`，让后台更新服务和登录 shell 读取相同的配置。[全部 Agent 模块和设置](docs/ades.zh-CN.md#agent-provider)
 
 部署 Paseo 时，先设置一次守护进程密码。
 

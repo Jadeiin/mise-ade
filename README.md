@@ -20,7 +20,7 @@ Review the checkout. You can use a different folder name under `conf.d/` or plac
 env = ["ade-paseo", "agent-codex", "tool-update"]
 ```
 
-The example selects Paseo, Codex and mise's background updater. Other modules are `ade-t3`, `ade-orca`, `agent-opencode`, `agent-antigravity` and `tool-cli` (gh, rg, fd and jq). Multiple ADEs can run on the same host. Persist the selection in `miserc.local.toml` so the updater and login shells see the same tools.
+The example selects Paseo, Codex and mise's background updater. You can run `ade-t3` and `ade-orca` on the same host. Select `tool-cli` for gh, rg, fd and jq. Persist the selection in `miserc.local.toml` so the updater and login shells see the same tools. [All agent modules and setup](docs/ades.md#agent-providers)
 
 For Paseo, set the daemon password before the first full deployment.
 

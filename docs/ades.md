@@ -72,9 +72,28 @@ The tools and port variables use normal mise precedence. Agent and CLI modules s
 
 Deployment applies only the selected service module files. Set systemd overrides with `systemctl --user edit dev.mise.ade-<ade>.service`. To apply your own mise unit declarations as part of the whole account configuration, use `mise -C / bootstrap linux systemd-units apply` after reviewing its dry run. For portable user services such as the updater, the account-wide command is `mise -C / bootstrap services apply`. [Service apply scope](upstream.md#mise)
 
+## Agent providers
+
+Add the agent modules you want to `miserc.local.toml`, then run `mise run --skip-tools ade:deploy --tools-only`. Sign in using the Linux account that runs the ADE.
+
+| Module | Agent | Sign in on the host |
+| --- | --- | --- |
+| `agent-antigravity` | Antigravity | Run `mise exec -- agy` and follow the sign-in prompt. [Paseo setup](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/supported-providers/antigravity.md#getting-started) |
+| `agent-claude` | Claude Code | Run `mise exec -- claude auth login`. [Claude setup](https://code.claude.com/docs/en/setup) |
+| `agent-codex` | Codex | Run `mise exec -- codex login`. On a headless host, add `--device-auth` after enabling device code login in your ChatGPT settings. [Codex authentication](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) |
+| `agent-copilot` | GitHub Copilot CLI | Run `mise exec -- copilot login`. [Copilot authentication](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) |
+| `agent-opencode` | OpenCode 2 | Run `mise exec -- opencode` and use `/connect` to add a model provider. [OpenCode providers](https://opencode.ai/docs/providers/) |
+| `agent-pi` | Pi | Run `mise exec -- pi` and use `/login` to add a model provider. [Pi quickstart](https://docs.pi.dev/latest/quickstart) |
+
+- **Paseo** uses the installed CLIs. If `agy` is signed in over SSH but Paseo runs under systemd, check the Antigravity diagnostic report. The CLI can use separate credentials in SSH and systemd sessions. [Paseo providers](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/providers.md) · [Antigravity sign-in troubleshooting](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/supported-providers/antigravity.md#paseo-shows-different-models-than-agy-models)
+- **T3 Code** uses **Settings → Providers** on the selected environment. Enable Claude, OpenCode and Pi there. To reuse a CLI login for Codex, add an instance through **Configure manually**. For Antigravity, set **Binary path** to `agy` and complete sign-in in T3 Code. For Copilot, choose **Add provider → Show more → Local ACP command**, name it Copilot, set the executable to `copilot` and add the argument `--acp`. [T3 provider settings](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/install.md#providers) · [Codex CLI login](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/providers-codex.md#use-an-existing-codex-login) · [Antigravity setup](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/providers-antigravity.md#set-up-antigravity) · [Local ACP](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/providers-acp.md#add-an-agent)
+- **Orca Server** runs the installed CLIs on the paired server. Choose the agent from a workspace on that server. Chat UI availability depends on both the server and client. [Remote Orca Server](https://github.com/stablyai/orca/blob/v1.4.292/docs/site/content/docs/remote-servers.mdx#use-the-remote-server) · [Orca agents](https://github.com/stablyai/orca/blob/v1.4.292/docs/site/content/docs/agents/supported.mdx) · [Chat UI availability](https://github.com/stablyai/orca/blob/v1.4.292/docs/site/content/docs/agents/native-chat.mdx#availability)
+
+All agent modules opt in to mise updates. Select `tool-update` and run a full deployment to enable scheduled checks. If you use mise to update the CLI, disable Antigravity's and Copilot's own background updates with `AGY_CLI_DISABLE_AUTO_UPDATE=true` and `COPILOT_AUTO_UPDATE=false` in `runtime.env` for ADE-launched sessions. Set the same variables in your shell for direct CLI use. For Claude, set `DISABLE_AUTOUPDATER` to `"1"` under `env` in `~/.claude/settings.json`. [mise updates](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/index.md#scheduled-tool-updates) · [Antigravity updates](https://antigravity.google/docs/cli/troubleshooting/) · [Copilot environment variables](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#environment-variables) · [Claude updates](https://code.claude.com/docs/en/setup#disable-auto-updates)
+
 ## Project tools
 
-ADE launchers resolve the installed ADE executables through mise. Their subprocesses use the account's usual tools and project configuration. The service PATH includes the user mise shims as a fallback. Log in to Codex, OpenCode or other agents in the target account with the same executable that the ADE will use. Use `mise exec -- codex login --device-auth` to explicitly use the configured mise copy.
+ADE launchers resolve the installed ADE executables through mise. Their subprocesses use the account's usual tools and project configuration. The service PATH includes the user mise shims as a fallback.
 
 The npm modules use the embedded aube installer for per-tool Node bindings. mise 2026.12.0 supports those bindings in ordinary installs. Accounts that opt into strict locked mode need to account for the limitation in the [upstream notes](upstream.md).
 
