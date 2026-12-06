@@ -31,10 +31,10 @@ jobs:
           # The hosted image exports the runner's XDG paths to other logins.
           sudo sed -i -E '/^XDG_(CONFIG_HOME|DATA_HOME|CACHE_HOME|STATE_HOME|RUNTIME_DIR)=/d' /etc/environment
           sudo useradd --create-home --shell /bin/bash "$target"
-          sudo -u "$target" mkdir -p "$checkout" "$target_home/.local/bin"
+          sudo -u "$target" mkdir -p "$checkout" "$target_home/mise bin"
           sudo -u "$target" mkdir -m 0700 "$target_home/.ssh"
           git archive HEAD | sudo -u "$target" tar -x -C "$checkout"
-          sudo install -m 0755 "$(command -v mise)" "$target_home/.local/bin/mise"
+          sudo install -m 0755 "$(command -v mise)" "$target_home/mise bin/mise"
           sudo loginctl enable-linger "$target"
 
           ssh-keygen -q -t ed25519 -N '' -f "$ssh_files/client"
@@ -58,4 +58,4 @@ jobs:
           printf '[127.0.0.1]:2222 %s\n' "$(cut -d ' ' -f 1,2 "$ssh_files/host.pub")" > "$ssh_files/known_hosts"
           ssh -F /dev/null -p 2222 -i "$ssh_files/client" -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_files/known_hosts" \
-            "$target@127.0.0.1" 'export PATH="$HOME/.local/bin:$PATH"; bash "$HOME/.config/mise/conf.d/mise-ade/tests/integration.sh"'
+            "$target@127.0.0.1" 'export PATH="$HOME/mise bin:$PATH"; bash "$HOME/.config/mise/conf.d/mise-ade/tests/integration.sh"'

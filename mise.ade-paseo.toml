@@ -8,6 +8,7 @@ bump = false
 [bootstrap.linux.systemd.units.ade-paseo]
 description = "Paseo daemon"
 exec_start = '''/bin/sh -c 'exec "$$MISE_CONFIG_DIR/conf.d/mise-ade/machine/launch" paseo service' '''
-environment = { MISE_CONFIG_DIR = "{{ mise_config_dir | replace(from='%', to='%%') }}" }
+environment.MISE_CONFIG_DIR = "{{ mise_config_dir | replace(from='%', to='%%') }}"
+environment.MISE_ADE_MISE_BIN = "{{ mise_bin | replace(from='%', to='%%') }}"
 environment_file = ["-{{ mise_config_dir | replace(from='%', to='%%') }}/runtime.env"]
 restart = "on-failure"

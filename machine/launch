@@ -13,12 +13,14 @@ esac
 
 # User services do not inherit shell activation. Keep existing PATH entries first.
 export PATH="$PATH:$HOME/.local/bin:${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+mise_bin=${MISE_ADE_MISE_BIN:-mise}
+if [[ "$mise_bin" == /* ]]; then PATH="$PATH:${mise_bin%/*}"; fi
 
 if [[ "$action" == serve || "$action" == service ]]; then
-    port=$(mise -C / run --skip-tools ade:port "$ade")
+    port=$("$mise_bin" -C / run --skip-tools ade:port "$ade")
     check_port_conflict "$ade" "$port"
 elif [[ "$action" == pair ]]; then
-    port=${3:-$(mise -C / run --skip-tools ade:port "$ade")}
+    port=${3:-$("$mise_bin" -C / run --skip-tools ade:port "$ade")}
     if ! valid_port "$port"; then
         echo 'Choose a local port between 1 and 65535.' >&2
         exit 2
@@ -27,7 +29,7 @@ fi
 
 ade_binary() {
     local install
-    install=$(mise -C / -E "ade-$ade" where "$1") || return
+    install=$("$mise_bin" -C / -E "ade-$ade" where "$1") || return
     if [[ ! -x "$install/$2" ]]; then
         printf "Cannot find %s in the installed %s. Run ade:deploy --tools-only.\n" "$2" "$1" >&2
         return 1
