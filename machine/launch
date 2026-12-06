@@ -1,35 +1,42 @@
 #!/bin/bash
 set -euo pipefail
-root="$HOME/.local/share/mise-ade"
-scope="$root/machine/mise-scope"
+
+cd -- "$(dirname -- "$0")"
+source ./listener
+adapter="$PWD/ades/${1:?Specify an ADE}"
 ade=$1
-shift
+action=${2:?Specify a launch action}
+case "$ade" in
+    paseo|t3|orca) ;;
+    *) exit 2 ;;
+esac
 
-if [[ "$ade" != exec && ! "$ade" =~ ^[a-z][a-z0-9-]*$ ]]; then exit 2; fi
-if [[ "$ade" != exec && ( "$1" == serve || "$1" == service ) ]]; then
-    port=$("$scope" run port "$ade")
-    source "$root/machine/listener"
+# User services do not inherit shell activation. Keep existing PATH entries first.
+export PATH="$PATH:$HOME/.local/bin:${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+mise_bin=${MISE_ADE_MISE_BIN:-mise}
+if [[ "$mise_bin" == /* ]]; then PATH="$PATH:${mise_bin%/*}"; fi
+
+if [[ "$action" == serve || "$action" == service ]]; then
+    port=$("$mise_bin" -C / run --skip-tools ade:port "$ade")
     check_port_conflict "$ade" "$port"
+elif [[ "$action" == pair ]]; then
+    port=${3:-$("$mise_bin" -C / run --skip-tools ade:port "$ade")}
+    if ! valid_port "$port"; then
+        echo 'Choose a local port between 1 and 65535.' >&2
+        exit 2
+    fi
 fi
 
-# Use mise to resolve the runtime without exporting its management environment.
-# Existing host tools win on PATH. Project mise uses its ordinary configuration.
-host_path=$PATH
-if [[ ":$host_path:" != *":$HOME/.local/bin:"* ]]; then
-    host_path="$host_path:$HOME/.local/bin"
-fi
-runtime_env=$(MISE_ADE_MODE=runtime "$scope" env -s bash)
-bins=$(MISE_ADE_MODE=runtime "$scope" bin-paths)
-eval "$runtime_env"
-PATH=$host_path
-while IFS= read -r bin; do
-    if [[ -n "$bin" ]]; then PATH="$PATH:$(realpath "$bin")"; fi
-done <<< "$bins"
-PATH="$PATH:$root/bin"
-export PATH
+ade_binary() {
+    local install
+    install=$("$mise_bin" -C / -E "ade-$ade" where "$1") || return
+    if [[ ! -x "$install/$2" ]]; then
+        printf "Cannot find %s in the installed %s. Run ade:deploy --tools-only.\n" "$2" "$1" >&2
+        return 1
+    fi
+    printf '%s\n' "$install/$2"
+}
 
 umask 077
 cd "$HOME"
-state="$HOME/.local/state/mise-ade"
-if [[ "$ade" == exec ]]; then exec "$@"; fi
-source "$root/machine/ades/$ade"
+source "$adapter"

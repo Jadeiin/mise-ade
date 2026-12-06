@@ -1,6 +1,0 @@
-[vars]
-{% for key in ["paseo_port", "t3_port", "orca_port"] -%}
-{% if bootstrap.host.vars[key] is defined -%}
-{{ key }} = {{ bootstrap.host.vars[key] | json_encode }}
-{% endif -%}
-{% endfor %}

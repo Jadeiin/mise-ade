@@ -1,0 +1,16 @@
+[tools."github:stablyai/orca"]
+version = "1.4.291"
+os = ["linux"]
+asset_pattern = "orca-server-linux-{{ arch() }}.tar.gz"
+strip_components = 1
+bin_path = "bin"
+auto_update = false
+bump = false
+
+[bootstrap.linux.systemd.units.ade-orca]
+description = "Orca server"
+exec_start = '''/bin/sh -c 'exec "$$MISE_CONFIG_DIR/conf.d/mise-ade/machine/launch" orca service' '''
+environment.MISE_CONFIG_DIR = "{{ mise_config_dir | replace(from='%', to='%%') }}"
+environment.MISE_ADE_MISE_BIN = "{{ mise_bin | replace(from='%', to='%%') }}"
+environment_file = ["-{{ mise_config_dir | replace(from='%', to='%%') }}/runtime.env"]
+restart = "on-failure"

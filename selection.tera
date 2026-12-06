@@ -1,1 +1,0 @@
-env = {% if mise_env %}{{ mise_env | json_encode }}{% else %}[]{% endif %}

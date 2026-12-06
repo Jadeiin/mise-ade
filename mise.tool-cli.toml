@@ -1,0 +1,5 @@
+[tools]
+"aqua:cli/cli" = { version = "latest", auto_update = true }
+"aqua:BurntSushi/ripgrep" = { version = "latest", auto_update = true }
+"aqua:sharkdp/fd" = { version = "latest", auto_update = true }
+"aqua:jqlang/jq" = { version = "latest", auto_update = true }

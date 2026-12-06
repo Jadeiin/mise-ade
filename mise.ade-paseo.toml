@@ -1,0 +1,14 @@
+[tools."npm:@getpaseo/cli"]
+version = "0.19.2"
+node = "24.22.3"
+allow_builds = ["node-pty"]
+auto_update = false
+bump = false
+
+[bootstrap.linux.systemd.units.ade-paseo]
+description = "Paseo daemon"
+exec_start = '''/bin/sh -c 'exec "$$MISE_CONFIG_DIR/conf.d/mise-ade/machine/launch" paseo service' '''
+environment.MISE_CONFIG_DIR = "{{ mise_config_dir | replace(from='%', to='%%') }}"
+environment.MISE_ADE_MISE_BIN = "{{ mise_bin | replace(from='%', to='%%') }}"
+environment_file = ["-{{ mise_config_dir | replace(from='%', to='%%') }}/runtime.env"]
+restart = "on-failure"

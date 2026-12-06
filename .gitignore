@@ -1,3 +1,2 @@
 *.local.toml
 *.local.lock
-!examples/inventory/mise.local.toml

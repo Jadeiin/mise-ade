@@ -1,7 +1,7 @@
 # Working on mise-ade
 
-- Use mise inventory, config environments, dotfiles, tool backends and user services for provisioning. Keep the public interface in mise tasks.
-- Keep provisioning in the private mise directories. Start ADEs with their own runtime and preserve host tool precedence for project commands.
-- Keep ADE listeners on loopback. Issue credentials through the explicit password or pairing flow.
-- Treat tool updates, service restarts and service removal as separate operations. Retain ADE data during service removal.
-- For changes to deployment, check the pinned mise interfaces in [upstream notes](docs/upstream.md) and verify the affected tasks through SSH against a disposable Linux user session.
+- Use the user's mise config, tool store and systemd user services. Keep deployment commands in mise tasks.
+- Use ADE-native paths. Start each ADE with its configured runtime and preserve the user's tool precedence for project commands.
+- Bind ADE listeners to loopback and issue credentials through explicit password or pairing tasks.
+- Use mise's tool updater for opted-in tools. Keep ADE deployment, restarts and service removal explicit. Preserve application data during removal.
+- For deployment changes, check [the pinned upstream interfaces](docs/upstream.md) and verify the affected mise tasks over SSH in a disposable Linux user session.
