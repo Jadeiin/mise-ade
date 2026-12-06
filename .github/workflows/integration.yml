@@ -28,6 +28,8 @@ jobs:
           target_home=/home/$target
           checkout=$target_home/.config/mise/conf.d/mise-ade
           ssh_files=$(mktemp -d)
+          # The hosted image exports the runner's XDG paths to other logins.
+          sudo sed -i -E '/^XDG_(CONFIG_HOME|DATA_HOME|CACHE_HOME|STATE_HOME|RUNTIME_DIR)=/d' /etc/environment
           sudo useradd --create-home --shell /bin/bash "$target"
           sudo -u "$target" mkdir -p "$checkout" "$target_home/.local/bin"
           sudo -u "$target" mkdir -m 0700 "$target_home/.ssh"
