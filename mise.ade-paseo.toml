@@ -1,6 +1,6 @@
 [tools."npm:@getpaseo/cli"]
 version = "0.19.2"
-node = "24.22.3"
+node = "24"
 allow_builds = ["node-pty"]
 auto_update = false
 bump = false

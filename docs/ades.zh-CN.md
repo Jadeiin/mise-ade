@@ -50,7 +50,7 @@ mise -C / exec -- paseo daemon pair --relay
 
 ## 原生目录和运行时
 
-- **Paseo** 默认使用 `~/.paseo`。npm 启动器绑定到 mise 模块中固定的 Node.js 版本。官方 Node 二进制要求 glibc ≥ 2.28、libatomic 和 `GLIBCXX_3.4.25`。如需编译 node-pty，还可能需要编译器和 Python。[Paseo 配置](https://paseo.sh/docs/configuration#where-config-lives) · [Node.js 运行要求](https://github.com/nodejs/node/blob/main/BUILDING.md#official-binary-platforms-and-toolchains)
+- **Paseo** 默认使用 `~/.paseo`。mise 安装时从 Node.js 24.x 选择一个版本，将 npm 启动器绑定到该版本的可执行文件，直到重新安装 Paseo。官方 Node 二进制要求 glibc ≥ 2.28、libatomic 和 `GLIBCXX_3.4.25`。如需编译 node-pty，还可能需要编译器和 Python。[Paseo 配置](https://paseo.sh/docs/configuration#where-config-lives) · [mise Node 绑定](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/backends/npm.md#node) · [Node.js 运行要求](https://github.com/nodejs/node/blob/main/BUILDING.md#official-binary-platforms-and-toolchains)
 - **T3 Code** 使用 `~/.t3`，服务数据保存在 `userdata/`。Linux 独立发行包自带运行时。托管单元丢弃启动时的 stdout，防止配对凭据写入日志。[T3 CLI](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/cli.md)
 - **Orca Server** 在 Linux 上使用 `${XDG_CONFIG_HOME:-$HOME/.config}/orca`。服务端发行包自带 Node，要求 glibc ≥ 2.28。健康检查需要 `jq`。[服务端发行包](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/remote-servers.mdx#install-only-the-server-on-linux) · [Linux 数据目录](https://github.com/stablyai/orca/blob/v1.4.288/skill-guides/orca-per-workspace-env.md#L109-L122)
 
