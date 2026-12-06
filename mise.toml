@@ -51,7 +51,9 @@ if [ "${usage_dry_run:-false}" = true ]; then set -- "$@" --dry-run; fi
 # Scope apply to the selected modules. mise 2026.12.0 applies every loaded declaration.
 export MISE_SYSTEM_CONFIG_FILE=/dev/null/disabled.toml MISE_CEILING_PATHS=/
 for module in {% for module in ['ade-paseo', 'ade-t3', 'ade-orca'] %}{% if mise_env and module in mise_env %}{{ module }} {% endif %}{% endfor %}; do
-    MISE_GLOBAL_CONFIG_FILE="$PWD/mise.$module.toml" mise -C / bootstrap linux systemd-units apply "$@"
+    # A symlinked checkout outside conf.d becomes a standalone global config here.
+    MISE_GLOBAL_CONFIG_ROOT="$PWD" MISE_GLOBAL_CONFIG_FILE="$PWD/mise.$module.toml" \
+        mise -C / bootstrap linux systemd-units apply "$@"
 done
 {% if mise_env and 'tool-update' in mise_env %}
 export MISE_GLOBAL_CONFIG_FILE="$PWD/mise.tool-update.toml"

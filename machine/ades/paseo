@@ -3,7 +3,6 @@ if [[ "$action" == probe ]]; then
 fi
 
 paseo=$(ade_binary npm:@getpaseo/cli node_modules/.bin/paseo)
-unset PASEO_HOST PASEO_PASSWORD PORT
 if [[ "$action" == password ]]; then
     exec "$paseo" daemon set-password
 fi
@@ -15,6 +14,6 @@ if ! grep -Eq '"set"[[:space:]]*:[[:space:]]*true([[:space:]]*[,}]|[[:space:]]*$
 fi
 if [[ "$action" == check ]]; then exit; fi
 
-export PASEO_RELAY_ENABLED=false PASEO_WEB_UI_ENABLED=true
+unset PASEO_PASSWORD
 export PASEO_LISTEN="127.0.0.1:$port"
 exec "$paseo" daemon run

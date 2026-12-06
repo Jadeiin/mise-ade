@@ -22,6 +22,18 @@ orca_port = 16768
 - **Paseo** 的 SSH 连接默认使用 6767。若服务使用自定义端口，可在桌面端填入 `ssh://user@host?daemonPort=16767`。在目标机用 `mise run --skip-tools ade:paseo:password` 设置守护进程密码。[Paseo SSH](https://paseo.sh/docs/connectivity#ssh)
 - **T3 Code** 添加 SSH 主机时，会在目标账户的默认 T3 目录中发现并复用健康的外部服务。如果服务已掉线，先检查 `ade:status` 并恢复服务再连接。发现失败时，T3 的 SSH 启动器可能启动自己的服务器。[T3 SSH](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/remote-access.md#desktop-managed-ssh) · [服务发现源码](https://github.com/pingdotgg/t3code/blob/v0.1.14/packages/ssh/src/tunnel.ts#L873-L921)
 
+### Paseo 中继
+
+设置守护进程密码并启动服务后，在目标机开启中继并生成配对链接。
+
+```sh
+mise -C / exec -- paseo daemon pair --relay
+```
+
+用 Paseo 手机客户端扫描二维码或粘贴链接，按提示输入守护进程密码。中继使用出站连接，守护进程继续监听回环地址。Paseo 会在自己的配置里保存中继设置。也可在已连接的桌面客户端中通过 **Settings → 对应主机 → Devices → Relay** 开启。[Paseo 连接说明](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/connectivity.md#paseo-relay) · [Paseo 中继配置](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/configuration.md#relay)
+
+需要 Paseo 自带的 Web UI 时，在 `config.json` 中将 `features.webUi.enabled` 设为 `true`。[Paseo Web UI](https://paseo.sh/docs/web-ui.md)
+
 ### 通过 SSH 连接 Orca Server
 
 1. 在目标机运行 `mise run --skip-tools ade:pair orca` 生成访问链接。

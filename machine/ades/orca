@@ -14,4 +14,4 @@ if [[ "$action" == pair ]]; then
 fi
 set -- --no-pairing
 if [[ "$action" == service ]]; then set -- --supervise "$@"; fi
-exec "$orca" serve --bind 127.0.0.1 --port "$port" --pairing-address 127.0.0.1 "$@"
+exec "$orca" serve --bind 127.0.0.1 --port "$port" "$@"

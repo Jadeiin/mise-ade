@@ -22,6 +22,18 @@ Restart the affected service when idle after changing its port. To check the run
 - **Paseo** expects port 6767 when connecting over SSH. For a custom port, give the desktop app a destination like `ssh://user@host?daemonPort=16767`. Set the daemon password on the target with `mise run --skip-tools ade:paseo:password`. [Paseo SSH](https://paseo.sh/docs/connectivity#ssh)
 - **T3 Code** discovers a healthy service under the target account's default T3 home and reuses it as an external server. Check `ade:status` and bring the unit back up before connecting if it is down. T3's SSH launcher can start its own server when discovery fails. [T3 SSH](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/remote-access.md#desktop-managed-ssh) · [Server discovery](https://github.com/pingdotgg/t3code/blob/v0.1.14/packages/ssh/src/tunnel.ts#L873-L921)
 
+### Paseo relay
+
+Once the daemon is running with a password, enable relay and issue a pairing link on the target.
+
+```sh
+mise -C / exec -- paseo daemon pair --relay
+```
+
+Scan the QR code or paste the link into the Paseo mobile app, then enter the daemon password when prompted. The relay connects outbound while the daemon listens on loopback. Paseo saves the relay setting in its own config. You can also enable relay in **Settings → your host → Devices → Relay** from a connected desktop client. [Paseo connectivity](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/connectivity.md#paseo-relay) · [Paseo relay configuration](https://github.com/getpaseo/paseo/blob/v0.19.2/public-docs/configuration.md#relay)
+
+To serve the optional web UI, set `features.webUi.enabled` to `true` in Paseo's `config.json`. [Paseo web UI](https://paseo.sh/docs/web-ui.md)
+
 ### Orca Server over SSH
 
 1. On the target, run `mise run --skip-tools ade:pair orca` to generate an access link.
