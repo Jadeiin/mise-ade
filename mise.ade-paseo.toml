@@ -5,11 +5,9 @@ allow_builds = ["node-pty"]
 auto_update = false
 bump = false
 
-[bootstrap.services.ade-paseo]
-scope = "user"
+[bootstrap.linux.systemd.units.ade-paseo]
 description = "Paseo daemon"
-command = '''
-/bin/sh -c 'exec "$${MISE_CONFIG_DIR:-$${XDG_CONFIG_HOME:-$$HOME/.config}/mise}/conf.d/mise-ade/machine/launch" paseo service'
-'''
+exec_start = '''/bin/sh -c 'exec "$$MISE_CONFIG_DIR/conf.d/mise-ade/machine/launch" paseo service' '''
+environment = { MISE_CONFIG_DIR = "{{ mise_config_dir | replace(from='%', to='%%') }}" }
+environment_file = ["-{{ mise_config_dir | replace(from='%', to='%%') }}/runtime.env"]
 restart = "on-failure"
-requires_tools = true

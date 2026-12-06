@@ -3,6 +3,7 @@ min_version = "2026.12.0"
 [tasks."ade:deploy"]
 description = "Install the configured tools and apply the selected ADE user services"
 raw = true
+env._.file = { path = "{{ mise_config_dir }}/install.env", redact = true }
 usage = 'flag "--tools-only" help="Install tools without applying services"'
 run = '''
 set -eu
@@ -33,6 +34,7 @@ exec mise -C / run --skip-tools ade:status --wait
 [tasks."ade:plan"]
 description = "Preview tool installation and service applies"
 raw = true
+env._.file = { path = "{{ mise_config_dir }}/install.env", redact = true }
 run = '''
 set -eu
 mise -C / bootstrap --dry-run --only tools
@@ -46,11 +48,17 @@ run = '''
 set -eu
 set -- --yes
 if [ "${usage_dry_run:-false}" = true ]; then set -- "$@" --dry-run; fi
-for module in {% for module in ['ade-paseo', 'ade-t3', 'ade-orca', 'tool-update'] %}{% if mise_env and module in mise_env %}{{ module }} {% endif %}{% endfor %}; do
-    # Apply only this module's service. The running unit uses ordinary user config.
-    MISE_GLOBAL_CONFIG_FILE="$PWD/mise.$module.toml" MISE_SYSTEM_CONFIG_FILE=/dev/null/disabled.toml \
-        MISE_CEILING_PATHS=/ mise -C / bootstrap services apply "$@"
+# Scope apply to the selected modules. mise 2026.12.0 applies every loaded declaration.
+export MISE_SYSTEM_CONFIG_FILE=/dev/null/disabled.toml MISE_CEILING_PATHS=/
+for module in {% for module in ['ade-paseo', 'ade-t3', 'ade-orca'] %}{% if mise_env and module in mise_env %}{{ module }} {% endif %}{% endfor %}; do
+    MISE_GLOBAL_CONFIG_FILE="$PWD/mise.$module.toml" mise -C / bootstrap linux systemd-units apply "$@"
 done
+{% if mise_env and 'tool-update' in mise_env %}
+export MISE_GLOBAL_CONFIG_FILE="$PWD/mise.tool-update.toml"
+mise -C / dotfiles apply "$@"
+if [ "${usage_dry_run:-false}" != true ]; then systemctl --user daemon-reload; fi
+mise -C / bootstrap services apply "$@"
+{% endif %}
 '''
 
 [tasks."ade:restart"]
@@ -64,14 +72,10 @@ systemctl --user restart "dev.mise.ade-$usage_ade.service"
 exec mise -C / run --skip-tools ade:health "$usage_ade" --wait
 '''
 
-[tasks."ade:remove"]
-description = "Remove one ADE user service and retain its data"
-usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
-run = 'exec mise -C / bootstrap services remove "ade-$usage_ade" --yes'
-
 [tasks."ade:serve"]
 description = "Run one ADE in the foreground on loopback"
 raw = true
+env._.file = { path = "{{ mise_config_dir }}/runtime.env", redact = true }
 usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
 run = 'exec ./machine/launch "$usage_ade" serve'
 
@@ -92,6 +96,7 @@ run = 'exec ./machine/launch "$usage_ade" pair "${usage_local_port:-}"'
 
 [tasks."ade:port"]
 description = "Print the configured loopback port"
+hide = true
 quiet = true
 shell = "bash -c"
 usage = '''

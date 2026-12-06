@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**智能体开发环境（Agentic Development Environment，简称 ADE）** 在主机上运行编码智能体，并通过客户端管理会话和项目。**mise-ade** 用声明式配置在 Linux 上部署 [Paseo](https://paseo.sh/)、[T3 Code](https://t3.codes/) 和 [Orca Server](https://orca.dev/docs/remote-servers)，通过账户现有的 mise 管理 ADE 用户服务，并可选地更新 Agent CLI 和开发工具。
+**智能体开发环境（Agentic Development Environment，简称 ADE）** 在主机上运行编码智能体，并通过客户端管理会话和项目。**mise-ade** 提供一组可组合的 mise 配置模块，用于在 Linux 上部署和维护 [Paseo](https://paseo.sh/)、[T3 Code](https://t3.codes/) 和 [Orca Server](https://orca.dev/docs/remote-servers)。选中的模块加入账户现有的 mise 配置，共用用户级工具库。
 
 ## 在目标机部署
 
@@ -25,17 +25,17 @@ env = ["ade-paseo", "agent-codex", "tool-update"]
 部署 Paseo 时，先设置一次守护进程密码。
 
 ```sh
-mise run ade:deploy --tools-only
-mise run ade:paseo:password
-mise run ade:deploy
+mise run --skip-tools ade:deploy --tools-only
+mise run --skip-tools ade:paseo:password
+mise run --skip-tools ade:deploy
 ```
 
-仅部署 T3 或 Orca 时，可以直接执行 `mise run ade:deploy`。若要先预览并跳过工具安装，运行 `mise run --skip-tools ade:plan`。
+仅部署 T3 或 Orca 时，直接执行 `mise run --skip-tools ade:deploy`。这个参数让部署任务使用配置好的下载环境安装用户级工具。用 `mise run --skip-tools ade:plan` 预览部署。如果当前在项目仓库中，在 `run` 前加 `-C /` 可从账户配置执行任务。
 
 ## 从桌面客户端连接
 
 - **Paseo** 在 **Settings → Add host → Remote SSH** 中填写 SSH 地址和守护进程密码。[Paseo SSH](https://paseo.sh/docs/connectivity#ssh)
-- **T3 Code** 先在目标机启动 mise 托管的服务，再在 **Settings → Environments → Add environment → SSH** 中填写目标账户的 SSH 地址。[T3 SSH](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/remote-access.md#desktop-managed-ssh)
+- **T3 Code** 先在目标机启动 mise 托管的服务，再在 **Settings → Environments → Add environment → SSH** 中填写目标账户的 SSH 地址。[T3 SSH](https://github.com/pingdotgg/t3code/blob/v0.1.14/docs/user/remote-access.md#desktop-managed-ssh)
 - **Orca Server** 在桌面客户端为已配对的服务配置 SSH 路径，选择 SSH 目标和服务端口。[Orca 连接步骤](docs/ades.zh-CN.md#通过-ssh-连接-orca-server)
 
 ## 更新和运维
@@ -44,10 +44,10 @@ mise run ade:deploy
 mise run --skip-tools ade:status
 mise upgrade --global --dry-run
 mise run --skip-tools ade:restart paseo
-mise run --skip-tools ade:remove paseo
+mise bootstrap services remove ade-paseo
 ```
 
-可选的 `tool-update` 模块启动 mise 原生更新服务，更新启用了自动更新的全局工具。更新 ADE 时先拉取仓库，再运行 `mise run ade:deploy --tools-only`，空闲后重启服务。移除只影响服务，应用数据保留。将对应模块从 `miserc.local.toml` 移除可避免后续部署重新创建服务。
+可选的 `tool-update` 模块启动 mise 原生更新服务，更新启用了自动更新的全局工具。更新 ADE 时先拉取仓库，再运行 `mise run --skip-tools ade:deploy --tools-only`，空闲后重启服务。移除服务时保留应用数据。将对应模块从 `miserc.local.toml` 移除可避免后续部署重新创建服务。
 
 - [ADE 配置、升级与迁移](docs/ades.zh-CN.md)
 - [镜像与代理](docs/network.zh-CN.md)
