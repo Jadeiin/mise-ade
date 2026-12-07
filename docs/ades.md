@@ -62,13 +62,15 @@ Select `tool-update` alongside the desired agent and CLI modules in `miserc.loca
 
 Use `mise upgrade --global --dry-run` to preview a manual tool update. Pass individual tool names to limit the operation. ADE versions are set in the checkout. Pull the reviewed revision, install with `mise run --skip-tools ade:deploy --tools-only`, then run `mise run --skip-tools ade:restart <ade>` when the ADE is idle. Use a known-good revision and the same install and restart steps for a rollback. Apply changed service definitions with a full deploy.
 
+When updating from a checkout that declared Agent and CLI tools with `aqua:` keys, run `mise run --skip-tools ade:deploy --tools-only` after pulling to install them under their registry names. Clear any provider override pointing at an old executable so the ADE can find the command on PATH.
+
 Keep ADE package updates in mise and manage these processes through systemd. Use the clients to connect to the running services and handle desktop-managed runtimes separately. Paseo's remote update button, for example, only installs updates for a daemon running from an npm global install. [Paseo update source](https://github.com/getpaseo/paseo/blob/v0.19.2/packages/server/src/server/session/daemon/install-origin.ts#L33-L55)
 
 `mise bootstrap services remove ade-<ade>` stops and removes one managed unit. It also works after deselection. Remove the module from `miserc.local.toml` to keep it removed on later deploys. To remove the update service, deselect `tool-update` and use `mise bootstrap services remove mise-tool-update`. These operations retain application data and installed tools.
 
 ## User configuration
 
-The tools and port variables use normal mise precedence. Agent and CLI modules share your account's tool store, so other backends for the same command can coexist and PATH determines which one your project runs.
+The tools and port variables use normal mise precedence. Agent and CLI modules use mise registry names in the shared user tool store. To override a module's version, use its registry key in your own mise config. Other installs for the same command can coexist, and PATH determines which one your project runs. [mise registry](https://github.com/jdx/mise/blob/v2026.12.4/docs/cli/registry.md)
 
 Deployment applies only the selected service module files. Set systemd overrides with `systemctl --user edit dev.mise.ade-<ade>.service`. To apply your own mise unit declarations as part of the whole account configuration, use `mise -C / bootstrap linux systemd-units apply` after reviewing its dry run. For portable user services such as the updater, the account-wide command is `mise -C / bootstrap services apply`. [Service apply scope](upstream.md#mise)
 

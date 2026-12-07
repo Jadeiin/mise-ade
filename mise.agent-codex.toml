@@ -1,2 +1,2 @@
 [tools]
-"aqua:openai/codex" = { version = "latest", auto_update = true }
+codex = { version = "latest", auto_update = true }

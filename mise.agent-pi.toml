@@ -1,2 +1,2 @@
 [tools]
-"aqua:earendil-works/pi" = { version = "latest", auto_update = true }
+pi = { version = "latest", auto_update = true }

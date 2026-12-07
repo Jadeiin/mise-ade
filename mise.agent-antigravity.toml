@@ -1,2 +1,2 @@
 [tools]
-"aqua:google-antigravity/antigravity-cli" = { version = "latest", auto_update = true }
+antigravity-cli = { version = "latest", auto_update = true }
