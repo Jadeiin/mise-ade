@@ -1,5 +1,5 @@
 [tools."github:stablyai/orca"]
-version = "1.4.293"
+version = "1.4.294"
 os = ["linux"]
 asset_pattern = "orca-server-linux-{{ arch() }}.tar.gz"
 strip_components = 1
