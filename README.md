@@ -6,7 +6,7 @@ An **agentic development environment (ADE)** runs coding agents on a host and gi
 
 ## Deploy on the target
 
-Run these steps in the Linux account that will run the services. Installation requires mise 2026.12.0 or later, Bash, curl, iproute2's `ss` and a working systemd user manager for background services. Orca health checks also need `jq`, which the optional `tool-cli` module can install. Enable linger on accounts that need services to survive logout.
+Run these steps in the Linux account that will run the services. Installation requires mise 2026.12.4 or later, Bash, curl, iproute2's `ss` and a working systemd user manager for background services. Orca health checks also need `jq`, which the optional `tool-cli` module can install. Enable linger on accounts that need services to survive logout.
 
 ```sh
 mise_config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}

@@ -1,4 +1,4 @@
-min_version = "2026.12.0"
+min_version = "2026.12.4"
 
 [tasks."ade:deploy"]
 description = "Install the configured tools and apply the selected ADE user services"
@@ -48,7 +48,7 @@ run = '''
 set -eu
 set -- --yes
 if [ "${usage_dry_run:-false}" = true ]; then set -- "$@" --dry-run; fi
-# Scope apply to the selected modules. mise 2026.12.0 applies every loaded declaration.
+# Scope apply to the selected modules. mise applies every loaded declaration.
 export MISE_SYSTEM_CONFIG_FILE=/dev/null/disabled.toml MISE_CEILING_PATHS=/
 for module in {% for module in ['ade-paseo', 'ade-t3', 'ade-orca'] %}{% if mise_env and module in mise_env %}{{ module }} {% endif %}{% endfor %}; do
     # A symlinked checkout outside conf.d becomes a standalone global config here.

@@ -4,14 +4,14 @@
 
 ## mise
 
-最低支持的 mise 版本为 2026.12.0。
+最低支持的 mise 版本为 2026.12.4。此版本的 registry 从 GitHub Releases 安装 OpenCode 2.2.0 及后续版本。[mise 2026.12.4 发布说明](https://github.com/jdx/mise/releases/tag/v2026.12.4)
 
 - 用户配置的 `conf.d/` 子目录会加载其根目录的 `mise.toml` 和已选中的 `mise.<env>.toml`。该目录也可链接到检出仓库。用户现有配置可覆盖片段，在用户级 `miserc.local.toml` 保存模块选择。[目录片段](https://github.com/jdx/mise/blob/v2026.12.0/docs/configuration.md#confd-folders-conf-d-folders) · [配置环境](https://github.com/jdx/mise/blob/v2026.12.0/docs/configuration/environments.md)
-- `mise run --skip-tools` 跳过任务的自动安装。mise 在该步骤之后解析任务的 `env`，2026.12.0 也没有逐任务关闭自动安装的参数。`mise bootstrap --dry-run --only tools` 预览工具安装。[任务命令](https://github.com/jdx/mise/blob/v2026.12.0/docs/cli/run.md) · [任务启动次序](https://github.com/jdx/mise/blob/v2026.12.0/src/cli/run.rs#L1353-L1384)
+- `mise run --skip-tools` 跳过任务的自动安装。mise 在该步骤之后解析任务的 `env`，也没有逐任务关闭自动安装的参数。`mise bootstrap --dry-run --only tools` 预览工具安装。[任务命令](https://github.com/jdx/mise/blob/v2026.12.4/docs/cli/run.md) · [任务启动次序](https://github.com/jdx/mise/blob/v2026.12.4/src/cli/run.rs#L1570-L1612)
 - 两种服务应用命令都会处理其类型下所有已加载的声明。部署任务为每个选中的模块单独启动 apply，仅使用模块文件，用户 mise 配置里的服务声明覆盖也不会参与。单元运行时继续读取正常的用户配置，systemd drop-in 照常生效。两种 Linux 用户单元的名称都是 `dev.mise.<name>.service`，均可用 `mise bootstrap services remove <name>` 移除。[用户服务](https://github.com/jdx/mise/blob/v2026.12.0/docs/bootstrap/services.md) · [Linux 用户单元](https://github.com/jdx/mise/blob/v2026.12.0/docs/bootstrap/systemd.md)
 - ADE 单元使用 Linux 专用的 `environment_file` 读取 `runtime.env`。内置更新器来自通用服务声明，通过 mise 管理的 systemd drop-in 读取 `install.env`。[Linux 服务环境](https://github.com/jdx/mise/blob/v2026.12.0/docs/bootstrap/systemd.md#set-the-environment)
 - `builtin = "tool-update"` 用户服务定期升级已安装且启用 `auto_update` 的全局工具，遵守版本声明并保留精确固定的版本。服务运行时读取用户级配置。mise 本身的更新由 `self_update.auto` 和 `tool_update.self_update_first` 另外配置。[自动工具更新](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/index.md)
-- 内嵌 aube 生成的 npm 启动器使用对应 mise Node 的绝对路径，保留子进程的 PATH。Node 绑定在安装时解析，mise 2026.12.0 的严格锁定模式拒绝此选项。[Node 绑定](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/backends/npm.md#node)
+- 内嵌 aube 生成的 npm 启动器使用对应 mise Node 的绝对路径，保留子进程的 PATH。Node 绑定在安装时解析，需要非锁定模式。[Node 绑定](https://github.com/jdx/mise/blob/v2026.12.4/docs/dev-tools/backends/npm.md#node)
 
 ## ADE 运行时
 

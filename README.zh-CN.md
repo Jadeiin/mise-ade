@@ -6,7 +6,7 @@
 
 ## 在目标机部署
 
-在运行服务的 Linux 账户中执行以下步骤。安装需要 mise 2026.12.0 或更高版本、Bash、curl 和 iproute2 提供的 `ss`。后台服务需要可用的 systemd 用户管理器。Orca 健康检查还需要 `jq`，可通过 `tool-cli` 模块安装。需要在退出登录后继续运行时，请为该账户启用 linger。
+在运行服务的 Linux 账户中执行以下步骤。安装需要 mise 2026.12.4 或更高版本、Bash、curl 和 iproute2 提供的 `ss`。后台服务需要可用的 systemd 用户管理器。Orca 健康检查还需要 `jq`，可通过 `tool-cli` 模块安装。需要在退出登录后继续运行时，请为该账户启用 linger。
 
 ```sh
 mise_config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
