@@ -1,5 +1,5 @@
 [tools."github:pingdotgg/t3code"]
-version = "0.1.14"
+version = "0.1.15"
 os = ["linux"]
 asset_pattern = "t3-*-linux-{{ arch() }}.tar.gz"
 strip_components = 1
