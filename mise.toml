@@ -65,13 +65,24 @@ mise -C / bootstrap services apply "$@"
 
 [tasks."ade:restart"]
 description = "Restart one ADE user service"
-usage = 'arg "<ade>" { choices "paseo" "t3" "orca" }'
+usage = '''
+arg "<ade>" { choices "paseo" "t3" "orca" }
+flag "--prune" help="Prune unused versions of this ADE after it is healthy"
+'''
 run = '''
 set -eu
 mise -C / run --skip-tools ade:port "$usage_ade" --check >/dev/null
 ./machine/launch "$usage_ade" check
 systemctl --user restart "dev.mise.ade-$usage_ade.service"
-exec mise -C / run --skip-tools ade:health "$usage_ade" --wait
+mise -C / run --skip-tools ade:health "$usage_ade" --wait
+if [ "${usage_prune:-false}" = true ]; then
+    case "$usage_ade" in
+        paseo) tool=npm:@getpaseo/cli ;;
+        t3) tool=github:pingdotgg/t3code ;;
+        orca) tool=github:stablyai/orca ;;
+    esac
+    exec mise -C / prune --tools --yes "$tool"
+fi
 '''
 
 [tasks."ade:serve"]

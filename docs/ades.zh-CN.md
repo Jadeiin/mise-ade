@@ -62,6 +62,8 @@ mise 默认会在任务运行前安装当前配置中声明、但尚未装入 mi
 
 用 `mise upgrade --global --dry-run` 预览手动工具更新，可传入工具名称限定范围。ADE 版本由检出仓库指定。拉取审核过的提交，运行 `mise run --skip-tools ade:deploy --tools-only`，再在服务空闲时运行 `mise run --skip-tools ade:restart <ade>`。回滚时切换到先前验证过的提交，然后执行同样的安装和重启步骤。完整部署用于应用变更的单元定义。
 
+给 `ade:restart <ade>` 加 `--prune`，可在健康检查通过后清理该 ADE 未使用的安装。mise 遵守当前配置环境中用户级配置的 `prune.exclude`，并保留已跟踪配置引用的版本和能识别出仍在运行的版本。预览时使用与重启任务相同的环境选择，例如用 `mise -C / prune --tools --dry-run npm:@getpaseo/cli` 预览 Paseo 的候选版本。回滚时可能需要重新下载已清理的版本。[mise prune](https://github.com/jdx/mise/blob/v2026.12.4/docs/cli/prune.md)
+
 如果先前的检出仓库用 `aqua:` 键声明 Agent 和 CLI 工具，拉取后运行 `mise run --skip-tools ade:deploy --tools-only`，按 registry 简写安装。若 Provider 用绝对路径指向旧安装，清除该覆盖后，ADE 会从 PATH 查找命令。
 
 用 mise 安装 ADE 软件，用 systemd 管理这些进程。客户端连接到已运行的服务，桌面自带的运行时由客户端单独管理。例如，Paseo 的远端更新按钮只会更新由 npm 全局安装启动的 daemon。[Paseo 更新源码](https://github.com/getpaseo/paseo/blob/v0.19.2/packages/server/src/server/session/daemon/install-origin.ts#L33-L55)

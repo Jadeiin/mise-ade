@@ -11,6 +11,7 @@
 - 两种服务应用命令都会处理其类型下所有已加载的声明。部署任务为每个选中的模块单独启动 apply，仅使用模块文件，用户 mise 配置里的服务声明覆盖也不会参与。单元运行时继续读取正常的用户配置，systemd drop-in 照常生效。两种 Linux 用户单元的名称都是 `dev.mise.<name>.service`，均可用 `mise bootstrap services remove <name>` 移除。[用户服务](https://github.com/jdx/mise/blob/v2026.12.0/docs/bootstrap/services.md) · [Linux 用户单元](https://github.com/jdx/mise/blob/v2026.12.0/docs/bootstrap/systemd.md)
 - ADE 单元使用 Linux 专用的 `environment_file` 读取 `runtime.env`。内置更新器来自通用服务声明，通过 mise 管理的 systemd drop-in 读取 `install.env`。[Linux 服务环境](https://github.com/jdx/mise/blob/v2026.12.0/docs/bootstrap/systemd.md#set-the-environment)
 - `builtin = "tool-update"` 用户服务定期升级已安装且启用 `auto_update` 的全局工具，遵守版本声明并保留精确固定的版本。服务运行时读取用户级配置。mise 本身的更新由 `self_update.auto` 和 `tool_update.self_update_first` 另外配置。[自动工具更新](https://github.com/jdx/mise/blob/v2026.12.0/docs/dev-tools/index.md)
+- `mise prune --tools <tool>` 扫描指定工具的用户级安装，保留已跟踪配置、工具桩或可识别的运行中进程仍需使用的版本。`--yes` 确认清理。`ade:restart <ade> --prune` 在 `/` 下执行并继承任务的当前配置环境，让 mise 读取用户的 `prune.exclude` 设置。[清理命令](https://github.com/jdx/mise/blob/v2026.12.4/docs/cli/prune.md) · [配置环境](https://github.com/jdx/mise/blob/v2026.12.4/docs/configuration/environments.md)
 - 内嵌 aube 生成的 npm 启动器使用对应 mise Node 的绝对路径，保留子进程的 PATH。Node 绑定在安装时解析，需要非锁定模式。[Node 绑定](https://github.com/jdx/mise/blob/v2026.12.4/docs/dev-tools/backends/npm.md#node)
 
 ## ADE 运行时
