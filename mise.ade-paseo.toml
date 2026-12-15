@@ -1,3 +1,6 @@
+[tools]
+node = { version = "24", auto_update = false }
+
 [tools."npm:@getpaseo/cli"]
 version = "0.21.4"
 node = "24"
